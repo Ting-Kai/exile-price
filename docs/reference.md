@@ -111,20 +111,9 @@ npm test
 | `src/query.js`、`src/links.js` | 組條件、讀物品文字、解析市集網址 |
 | `src/items.js`、`src/character.js` | 整理物品和角色資料 |
 
-### pool 的協定
+### 當函式庫用
 
-想自己架 pool 主機的話，給每個人一個結尾是 `/pool` 的 HTTPS 網址，裡面要有猜不到的金鑰。節點只會主動 `POST` JSON 過來，都帶 `v: 1`（協定版本）和 `app`（程式版本）：
-
-| `type` | 節點送出 | 主機回應 |
-|---|---|---|
-| `hello` | 第一次設定 | `{ name, message }` |
-| `poll` | `left`（還能送幾個請求）、`wait`、`wait_bg`（手動、背景要等幾毫秒）、`locked_until` | 有工作或約 25 秒後回 `{ state, message, share, jobs }`。`state` 不是 `ok` 就不派工作；`share` 是出借上限 1～100 |
-| `result` | `id`、`status`，加上 `data`，或 `error`、`wait`、`official`（被官方鎖住） | `{}` |
-| `tool` | `name`、`args`：上面四個監看工具 | `{ result }`，錯誤回 4xx 和 `{ error }` |
-
-工作只有兩種：`{ id, bg, max_wait, kind: "search", league, body }` 和 `{ id, bg, max_wait, kind: "fetch", ids, query }`（一次最多 10 件）。金鑰不對回 404。節點回傳的資料可能是假的，主機要檢查格式，通知前自己再確認一次。
-
-也可以當函式庫用：`import { priceCheck } from 'exile-price/search'`。
+`import { priceCheck } from 'exile-price/search'`。
 
 ### 擴充功能檔
 

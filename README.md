@@ -78,6 +78,14 @@ claude mcp add --scope user exile-price -- node "<絕對路徑>/index.js"
 
 - 成功：Claude 呼叫 `currency_rates` 並回答匯率。第一次會問要不要允許使用工具。
 
+## 共用查價額度（選用）
+
+官方按網路限制查價次數，一個人大約 5 分鐘能查 10 次。幾個朋友可以把電腦接到同一台主機（pool），由主機把查價和監看分給有額度的電腦。自己直接問 Claude 查價，仍然只用自己的額度。不加入也能正常查價，安裝時跳過這段。
+
+- 需要一台 pool 主機負責分配，**這個 repo 只包含加入的功能，不包含主機**。
+- 朋友已經有主機：跟他拿網址，照 [docs/pool.md](docs/pool.md) 加入。
+- 想自己架主機：照同一份文件的協定寫，不限語言，也不一定要有 Discord bot。
+
 ## 錯誤處理
 
 | 狀況 | 處理 |
@@ -103,6 +111,6 @@ claude mcp add --scope user exile-price -- node "<絕對路徑>/index.js"
 
 - [在 claude.ai 網頁版和手機用](docs/connector.md)
 - [工具參數、限速、隱私、開發](docs/reference.md)
-- [有人給你 `--pool` 開頭的加入指令](docs/pool.md)
+- [共用查價額度：加入和串接](docs/pool.md)
 
 非官方工具，與 Grinding Gear Games 和 poe.ninja 無關。
