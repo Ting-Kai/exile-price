@@ -36,6 +36,7 @@ export class LockedError extends Error { // 要等太久，沒有送出請求
 // 誰在查：{ bg: 背景監看, maxWait: 最多願意排隊多久 }。預設是互動查詢、25 秒（claude.ai 等太久會 Bad Gateway）
 const ctx = new AsyncLocalStorage();
 export const withPriority = (o, fn) => ctx.run(o, fn);
+export const priority = () => ctx.getStore() || {};
 
 const st = { hits: {}, rules: {}, blocked: {} };
 let seen = ''; // 上次讀到的檔案版本
@@ -165,6 +166,8 @@ async function run(job, lane) {
   try { msg = JSON.parse(text).error?.message || msg; } catch {}
   throw new Error(`${host === 'ninja' ? 'poe.ninja' : '市集'}回應 ${res.status}：${msg}`);
 }
+
+export function waitFor(bg) { reload(); const now = Date.now(); return Math.max(waitNeeded('search', bg, now), waitNeeded('fetch', bg, now)); } // 現在送出要等多久
 
 // 給人看的狀態：現在送出一次查價要等多久
 export function limiterStatus() {

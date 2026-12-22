@@ -11,15 +11,24 @@ const ITEM_TTL = 5 * 60000;
 const searches = new Map(), itemCache = new Map();
 const prune = (map) => { const now = Date.now(); for (const [k, v] of map) if (v.t && now - v.t > KEEP) map.delete(k); };
 
+// 真正送出請求的地方，只有兩種工作。預設在這台電腦查；setTransport 可以改成交給別台（pool 主機用）
+export async function runJob(j) {
+  if (j.kind === 'search') {
+    const x = await tradeFetch(TRADE + '/api/trade2/search/poe2/' + encodeURIComponent(j.league), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(j.body) });
+    return { id: x.id, result: x.result || [], total: x.total ?? 0 };
+  }
+  return { result: (await tradeFetch(TRADE + '/api/trade2/fetch/' + j.ids.join(',') + (j.query ? '?query=' + j.query : ''))).result || [] };
+}
+let transport = runJob;
+export const setTransport = (fn) => { transport = fn || runJob; };
+
 export async function search(league, body, { maxAge = SEARCH_TTL, staleOk = false } = {}) {
   prune(searches);
   const key = league + '|' + stable(body), hit = searches.get(key);
   const age = hit?.t ? Date.now() - hit.t : Infinity;
   if (hit?.p) return { ...(await hit.p), cached: true, age_s: 0 };
   if (age < maxAge) return { ...hit, cached: true, age_s: Math.round(age / 1000) };
-  const p = tradeFetch(TRADE + '/api/trade2/search/poe2/' + encodeURIComponent(league), {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  }).then((x) => ({ id: x.id, result: x.result || [], total: x.total ?? 0 }));
+  const p = transport({ kind: 'search', league, body });
   p.catch(() => {});
   searches.set(key, { ...hit, p });
   try {
@@ -38,7 +47,7 @@ export async function fetchItems(ids, queryId, { maxAge = ITEM_TTL, staleOk = fa
   let calls = 0;
   try {
     for (let i = 0; i < need.length; i += 10) {
-      const f = await tradeFetch(TRADE + '/api/trade2/fetch/' + need.slice(i, i + 10).join(',') + (queryId ? '?query=' + queryId : ''));
+      const f = await transport({ kind: 'fetch', ids: need.slice(i, i + 10), query: queryId || null });
       calls++;
       for (const id of need.slice(i, i + 10)) itemCache.delete(id); // 官方沒回 = 已經不在，不能留著舊資料當作還在
       for (const r of f.result || []) if (r?.id) itemCache.set(r.id, { t: Date.now(), r });

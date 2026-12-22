@@ -3,8 +3,10 @@ import fs from 'node:fs';
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', ...h } });
 const item = (id, i) => ({ id, listing: { indexed: new Date().toISOString(), account: { name: 'seller' + i }, price: { amount: 100 + i * 10, currency: 'exalted' }, fee: 5 }, item: { name: 'Test ' + id, typeLine: 'Sapphire Ring', baseType: 'Sapphire Ring', rarity: 'Rare', ilvl: 80, explicitMods: ['+80 to maximum Life'] } });
 let n = 0;
-globalThis.fetch = async (u) => {
+const real = globalThis.fetch;
+globalThis.fetch = async (u, o) => {
   u = String(u);
+  if (u.startsWith('http://127.0.0.1:')) return real(u, o);
   if (u.includes('www.pathofexile.com')) fs.appendFileSync(process.env.MOCK_LOG, Date.now() + '\n');
   if (process.env.MOCK_429 && u.includes('/search/')) return J({}, 429, { 'retry-after': '600' });
   if (u.includes('/data/leagues')) return J({ result: [{ id: 'Test League', realm: 'poe2' }, { id: 'Standard', realm: 'poe2' }] });

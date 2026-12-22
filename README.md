@@ -8,6 +8,7 @@
 - 「幫我找生命 100 以上、火抗 30 以上的腰帶，最便宜的 5 件」
 - 「這個連結現在最低多少？」加上官方市集的網址
 - 「Headhunter 現在行情？」「1 神聖石換多少混沌石？」
+- 「幫我監看這種戒指，便宜就通知我」（要先[加入 pool](#加入-pool大家一起查選用)）
 - 「看一下 `PlayerName#1234` 的角色 `MyWitch`，哪一件裝備最該換？」
 
 > 非官方工具，與 Grinding Gear Games 和 poe.ninja 無關。官方沒有公開支援的 PoE2 市集 API，這裡用的是市集網站自己的介面，官方改版時可能會失效。
@@ -17,7 +18,7 @@
 需要：
 
 - [Node.js](https://nodejs.org/) 20 以上（安裝檔選 LTS）
-- Claude 桌面版或 Claude Code。claude.ai 網頁版和手機不能用，因為它們連不到你的電腦
+- Claude 桌面版或 Claude Code。想在 claude.ai 網頁版或手機用，要另外[開連接器](#在網頁版和手機用連接器選用)
 
 ### 1. 下載並安裝
 
@@ -58,6 +59,61 @@ claude mcp add --scope user exile-price -- node "<資料夾>/index.js"
 
 開新對話，問「PoE2 現在 1 神聖石換多少混沌石？」。Claude 第一次使用會問你要不要允許，按允許就好。
 
+### 在網頁版和手機用：連接器（選用）
+
+claude.ai 網頁版和手機連不到你的電腦，所以要開一個對外的網址，也就是連接器。查價還是由你的電腦執行，**電腦和這個程式要開著才能用**。
+
+**最快的方式：Cloudflare 臨時網址**（不用帳號和網域）
+
+1. 安裝 [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)。Windows 可以執行 `winget install --id Cloudflare.cloudflared`，裝完重開終端機。
+2. 在專案資料夾執行，不要關掉視窗：
+
+```
+node index.js --connector --tunnel
+```
+
+3. 把印出來的網址整行複製，加進 claude.ai → 設定 → 連接器 → 新增自訂連接器。加好之後手機也會有。
+
+臨時網址**每次重新執行都會變**，要到 claude.ai 換成新的。Cloudflare 也說明這種網址只適合測試，不保證穩定。
+
+**固定網址**：你有自己的網域和通道（例如 Cloudflare Tunnel、Tailscale Funnel）時，把它轉到 `http://127.0.0.1:8765`，再執行：
+
+```
+node index.js --connector --public https://poe.example.com
+```
+
+`--public` 只用來印出正確的網址，通道要自己先設定好。連接埠可以用 `--port` 換。
+
+- **網址等於鑰匙。** 拿到的人都能用你的電腦和額度查價；有加入 pool 的話，也能看到、修改你的監看。不要公開，也不要貼在對話或 issue 裡。
+- 外流了就加上 `--new-key` 重新執行，舊網址立刻失效。
+- 公司或組織的 Claude 帳號，可能要管理員才能新增連接器。
+
+### 加入 pool：大家一起查（選用）
+
+只查價可以跳過，不加入就完全不會幫別人查，也不會連到 pool。
+
+pool 是一台主機（通常附一個 Discord bot），把好幾個人的電腦接起來，查價額度大家一起用。監看清單、排程和通知都在主機上，你的電腦只負責查市集。加入後會多出監看工具，可以跟 Claude 說「幫我監看…，便宜就通知我」。
+
+1. 跟 pool 的主人拿加入指令（有 bot 的話，在 Discord 打 `/pool` → 加入我的電腦）。
+2. 在專案資料夾執行一次：
+
+```
+node index.js --pool "<pool 給你的網址>"
+```
+
+3. 等 pool 主人核准，重開 Claude。
+
+之後 Claude 或連接器開著時，就會自動幫忙查。想讓電腦一直幫忙，就執行 `npm run pool`，不要關掉視窗。
+
+- **預設額度全部一起用。** 要設出借上限、暫停，或讓自己的監看優先，到 pool 的 Discord 設定，馬上生效。
+- 不管怎麼設，你的電腦都守同一個[速度限制](#查價速度限制)。被官方鎖住時會停下來等，不會把手上的工作轉給別台。
+- 你用瀏覽器逛官方市集也算同一份額度，常常被擋的話就設上限或先暫停。
+- 你會看到別人的查詢條件，pool 主人和其他節點也會看到你的。只加入信得過的 pool。
+- 主機只能叫你的電腦做兩件事：在官方市集搜尋、取物品資料，不能叫它連別的網站或執行程式。
+- 跟 pool 裡另一台電腦在同一個網路的話，額度是同一份，所以不會用到。
+- 網址等於鑰匙，**不要給別人**，也不要貼在對話或 issue 裡。
+- 退出：`node index.js --pool off`。
+
 ### 更新和移除
 
 - 更新：重新下載（或 `git pull`），再執行一次 `npm install`，重開 Claude。
@@ -77,7 +133,14 @@ Claude 會自己選要用哪一個。
 | `list_filters` | 市集有哪些篩選欄位 | 選填 `group` | 不會（一天抓一次） |
 | `list_leagues` | 目前的聯盟 | 無 | 不會（6 小時抓一次） |
 
-`league` 省略時，用目前的非專家挑戰聯盟。
+下面四個要先[加入 pool](#加入-pool大家一起查選用) 才會出現：
+
+| 工具 | 做什麼 | 主要參數 |
+|---|---|---|
+| `set_watch` | 新增或修改監看 | `name`、`trade_url` 或 `query_json`，選填 `where`（`default` 頻道／`dm` 私訊）、`drop_ratio`（預設 0.6 = 比行情便宜 40% 以上才通知）、`rare_total`、`max_price_div`、`enabled` |
+| `list_watches` | 我的監看和最近通知 | 選填 `recent` |
+| `run_watch` | 立刻查一次 | `name` |
+| `remove_watch` | 刪除監看 | `name` |
 
 ### `search_items` 的條件
 
@@ -127,9 +190,10 @@ Claude 會自己選要用哪一個。
 
 ## 隱私與安全
 
-- 只會連到 `www.pathofexile.com`、`pathofexile.tw`、`poe.ninja`。沒有遙測，也不會開對外的連接埠。
-- 只在家目錄的 `.exile-price` 寫入快取和用量紀錄。想換位置，設環境變數 `EXILE_PRICE_DATA`。
-- 所有工具都是唯讀，不會買東西，也不會傳訊息給賣家。
+- 只會連到 `www.pathofexile.com`、`pathofexile.tw`、`poe.ninja`；有加入 pool 的話，再加上 pool 主機。沒有遙測。
+- 預設不會讓外面連進來。只有自己執行 `--connector` 時才會開一個只有本機連得到的連接埠，加上 `--tunnel` 才會經過 Cloudflare 對外。網址裡有隨機金鑰，不對的一律回 404。
+- 只在家目錄的 `.exile-price` 寫入快取、用量紀錄、連接器金鑰（`connector.json`）和 pool 網址（`pool.json`）。想換位置，設環境變數 `EXILE_PRICE_DATA`。
+- 查價工具都是唯讀，監看工具只會改你自己在 pool 上的監看。不會買東西，也不會傳訊息給賣家。
 - **不需要登入。** 只有讀取沒公開的角色時才可能用到 `POESESSID`，可以在 Claude 的 MCP 設定用 `env` 給。它等於你的 PoE 帳號登入，不要貼在對話、截圖或 issue 裡，也不要 commit。程式只會把它送到 `www.pathofexile.com`，不會寫進檔案或 log。
 
 ## 常見問題
@@ -142,6 +206,10 @@ Claude 會自己選要用哪一個。
 | 「查價額度用完了，請約 X 秒後再試」 | 等一下就好，這是在防止被官方鎖 |
 | 「官方市集暫時限制查詢」 | 已經被官方鎖了，時間到會自動恢復，期間傳奇行情和匯率還能查 |
 | `Query is too complex` | 條件太多，少放幾條詞綴 |
+| 連接器突然不能用 | 確認電腦和 `--connector` 的視窗開著。用 `--tunnel` 的話，重開後網址會變，要到 claude.ai 換新的 |
+| Claude 說沒有監看功能 | 要先加入 pool，然後重開 Claude |
+| 「pool 不認得這個網址」 | 網址換過、被移除，或你已經退出那個 Discord 伺服器，重新拿一次指令 |
+| 監看都沒有通知 | 要先累積 3 輪行情，而且價格要低於行情 40% 以上才通知 |
 | 讀不到角色 | 確認角色是公開的，並且在 poe.ninja 找得到 |
 | 搬了資料夾之後不能用 | 重跑 `npm run check`，用新的路徑重新設定 |
 
@@ -155,12 +223,27 @@ npm test
 
 | 檔案 | 內容 |
 |---|---|
-| `index.js` | MCP 入口（stdio）、`--check` |
+| `index.js` | MCP 入口（stdio）和其他指令 |
+| `src/connector.js` | 連接器模式（HTTP）、Cloudflare 通道 |
 | `src/tools.js` | 工具的定義 |
+| `src/pool.js` | pool 節點、監看工具（選用） |
 | `src/search.js` | 搜尋、取物品、快取 |
 | `src/limiter.js` | 限速，所有對外請求的唯一出口 |
 | `src/data.js` | 詞綴、物品、聯盟、匯率 |
 | `src/query.js`、`src/links.js` | 組條件、讀物品文字、解析市集網址 |
 | `src/items.js`、`src/character.js` | 整理物品和角色資料 |
+
+### pool 的協定
+
+想自己架 pool 主機的話，給每個人一個結尾是 `/pool` 的 HTTPS 網址，裡面要有猜不到的金鑰。節點只會主動 `POST` JSON 過來，都帶 `v: 1`（協定版本）和 `app`（程式版本）：
+
+| `type` | 節點送出 | 主機回應 |
+|---|---|---|
+| `hello` | 第一次設定 | `{ name, message }` |
+| `poll` | `left`（還能送幾個請求）、`wait`、`wait_bg`（手動、背景要等幾毫秒）、`locked_until` | 有工作或約 25 秒後回 `{ state, message, share, jobs }`。`state` 不是 `ok` 就不派工作；`share` 是出借上限 1～100 |
+| `result` | `id`、`status`，加上 `data`，或 `error`、`wait`、`official`（被官方鎖住） | `{}` |
+| `tool` | `name`、`args`：上面四個監看工具 | `{ result }`，錯誤回 4xx 和 `{ error }` |
+
+工作只有兩種：`{ id, bg, max_wait, kind: "search", league, body }` 和 `{ id, bg, max_wait, kind: "fetch", ids, query }`（一次最多 10 件）。金鑰不對回 404。節點回傳的資料可能是假的，主機要檢查格式，通知前自己再確認一次。
 
 也可以當函式庫用：`import { priceCheck } from 'exile-price/search'`。

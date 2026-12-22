@@ -1,8 +1,8 @@
-// 查價用的 MCP 工具。本機版（index.js）和 exile-bridge 的連接器共用
+// 查價用的 MCP 工具
 import { z } from 'zod';
 import { defaultLeague, leagues, rates, rawFilters, refreshRates, refreshUnique, searchStats, uniquePrices } from './data.js';
 import { getCharacter } from './character.js';
-import { budget } from './limiter.js';
+import { budget as localBudget } from './limiter.js';
 import { parseLink } from './links.js';
 import { direct } from './query.js';
 import { priceCheck } from './search.js';
@@ -13,8 +13,8 @@ export const toolFor = (server) => (name, title, description, inputSchema, fn, r
   try { return asText(await fn(a)); } catch (e) { return { isError: true, content: [{ type: 'text', text: String(e?.message || e) }] }; }
 });
 
-// quota：每次查價前呼叫，要擋就丟錯
-export function priceTools(tool, { quota = () => {} } = {}) {
+// quota：每次查價前呼叫，要擋就丟錯。budget：回報額度，pool 主機會換成整個 pool 的
+export function priceTools(tool, { quota = () => {}, budget = localBudget } = {}) {
   tool('list_leagues', '列出 PoE2 聯盟', '列出 Path of Exile 2 官方市集目前可查的聯盟（league id 給 search_items 用）。', {},
     async () => (await leagues()).map((x) => ({ id: x.id, realm: x.realm })));
 
