@@ -21,9 +21,11 @@
 
 ### 1. 下載並安裝
 
-用 git 下載，或在 GitHub 按 Code → Download ZIP 後解壓縮。放在一個之後不會搬動的資料夾，在那個資料夾開終端機：
+用 git 下載，或在 GitHub 按 Code → Download ZIP 後解壓縮。放在一個之後不會搬動的資料夾，在那個資料夾開終端機執行（用 ZIP 的話跳過前兩行）：
 
 ```
+git clone https://github.com/Ting-Kai/exile-price.git
+cd exile-price
 npm install
 npm run check
 ```
