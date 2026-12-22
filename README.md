@@ -76,15 +76,7 @@ npm run check
 
 ## 運作方式
 
-```mermaid
-flowchart LR
-    A[Claude] <--> B[exile-price<br/>你的電腦]
-    B --> C[官方市集<br/>物品和價格]
-    B --> D[poe.ninja<br/>行情和角色]
-    B --> E[RePoE<br/>遊戲資料]
-```
-
-查詢都從你的電腦送出，沒有遙測，也不會買東西或傳訊息給賣家。
+exile-price 會依問題查官方市集（物品和價格）、poe.ninja（行情和角色）或 RePoE（遊戲資料）。查詢都從你的電腦送出，沒有遙測，也不會買東西或傳訊息給賣家。
 
 ### 限制
 
