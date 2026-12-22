@@ -1,0 +1,24 @@
+{
+  "manifest_version": "0.3",
+  "name": "exile-price",
+  "display_name": "Exile Price（PoE2 查價）",
+  "version": "1.0.0",
+  "description": "在自己的電腦上查 Path of Exile 2 市集價格、傳奇行情、匯率和角色裝備。",
+  "long_description": "用你自己的網路向 Path of Exile 2 官方市集和 poe.ninja 查價，不用登入、不用 API key。非 Grinding Gear Games 官方工具。",
+  "author": { "name": "exile-price" },
+  "server": {
+    "type": "node",
+    "entry_point": "index.js",
+    "mcp_config": { "command": "node", "args": ["${__dirname}/index.js"], "env": {} }
+  },
+  "tools": [
+    { "name": "search_items", "description": "查市集物品價格" },
+    { "name": "unique_prices", "description": "傳奇裝備行情" },
+    { "name": "currency_rates", "description": "通貨匯率" },
+    { "name": "get_character", "description": "讀取角色裝備" },
+    { "name": "find_stats", "description": "找詞綴 stat id" },
+    { "name": "list_filters", "description": "列出市集篩選器" },
+    { "name": "list_leagues", "description": "列出聯盟" }
+  ],
+  "compatibility": { "runtimes": { "node": ">=20" } }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "exile-price",
+  "version": "1.0.0",
+  "description": "PoE2 price check MCP server that runs on your own computer",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "exile-price": "index.js"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./*": "./src/*.js"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "check": "node index.js --check",
+    "test": "node --test",
+    "pack": "node pack.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  }
+}
