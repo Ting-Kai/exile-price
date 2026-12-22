@@ -61,6 +61,8 @@ claude mcp add --scope user exile-price -- node "<資料夾>/index.js"
 
 ### 在網頁版和手機用：連接器（選用）
 
+只在自己電腦用 Claude 桌面版或 Claude Code 的話，**不需要這段**，上面設定好就能查價。
+
 claude.ai 網頁版和手機連不到你的電腦，所以要開一個對外的網址，也就是連接器。查價還是由你的電腦執行，**電腦和這個程式要開著才能用**。
 
 **最快的方式：Cloudflare 臨時網址**（不用帳號和網域）
@@ -72,7 +74,14 @@ claude.ai 網頁版和手機連不到你的電腦，所以要開一個對外的�
 node index.js --connector --tunnel
 ```
 
-3. 把印出來的網址整行複製，加進 claude.ai → 設定 → 連接器 → 新增自訂連接器。加好之後手機也會有。
+3. 等幾秒，視窗會印出你的連接器網址，像這樣：
+
+```
+https://<一串英文>.trycloudflare.com/<一長串金鑰>/mcp
+```
+
+4. 從 `https` 到 `/mcp` 整行複製，用電腦打開 claude.ai → 自訂（Customize）→ 連接器（Connectors）→ + Add → 新增自訂連接器（Add custom connector），貼上網址。有問登入方式的話，選不需要登入。
+5. 開新對話就能查價，手機上的 Claude 也會有。
 
 臨時網址**每次重新執行都會變**，要到 claude.ai 換成新的。Cloudflare 也說明這種網址只適合測試，不保證穩定。
 
