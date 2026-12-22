@@ -54,7 +54,7 @@ export function tunnel(port, onExit) { // Cloudflare Quick Tunnel：不用帳號
     const timer = setTimeout(() => { p.kill(); end(no, new Error('等不到 Cloudflare 給網址，請檢查網路後再試一次')); }, 40000);
     const read = (d) => { if (done) return; log = (log + d).slice(-20000); const m = log.match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/); if (m) end(ok, m[0]); };
     p.stdout.on('data', read); p.stderr.on('data', read);
-    p.on('error', (e) => end(no, new Error(e.code === 'ENOENT' ? '找不到 cloudflared，請先安裝（見 README），裝好後重開終端機' : 'cloudflared 啟動失敗：' + e.message)));
+    p.on('error', (e) => end(no, new Error(e.code === 'ENOENT' ? '找不到 cloudflared，請先安裝（見 docs/connector.md），裝好後重開終端機' : 'cloudflared 啟動失敗：' + e.message)));
     p.on('exit', () => { if (done) onExit(); else end(no, new Error('cloudflared 沒有成功啟動。家目錄的 .cloudflared 裡有 config.yaml 或 config.yml 的話不能用 --tunnel，請改用 --public')); });
   });
 }

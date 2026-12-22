@@ -7,7 +7,7 @@ const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8')), mf = JS
 if (mf.version !== version) throw new Error('package.json 和 manifest.json 的版本不一樣');
 if (!fs.existsSync('node_modules')) throw new Error('請先執行 npm install');
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => { const p = path.posix.join(d, e.name); return e.isDirectory() ? (e.name === '.bin' ? [] : walk(p)) : e.isFile() && !/\.(map|d\.[cm]?ts)$/.test(e.name) ? [p] : []; });
-const files = ['manifest.json', 'package.json', 'index.js', 'README.md', ...walk('src'), ...walk('node_modules')];
+const files = ['manifest.json', 'package.json', 'index.js', 'README.md', ...walk('docs'), ...walk('src'), ...walk('node_modules')];
 const table = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 const crc = (b) => { let c = 0xFFFFFFFF; for (const x of b) c = table[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
 const parts = [], dir = []; let at = 0;

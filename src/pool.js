@@ -1,7 +1,7 @@
 // 選填：pool 節點。把這台電腦的查價額度放進 pool 大家一起用，並從這裡管理 pool 上的監看
 // 出借上限、暫停等設定都在 pool 主機（Discord）改，這裡照主機說的執行；官方的速度上限由 limiter.js 守，誰都不能調高
 // 只有對外連線（輪詢 pool 主機領工作），不開連接埠。只會執行「搜尋」和「取物品」兩種工作，不能叫它連別的地方
-// 協定寫在 README。網址裡的金鑰就是密碼，log 和錯誤訊息都不要印
+// 協定寫在 docs/reference.md。網址裡的金鑰就是密碼，log 和錯誤訊息都不要印
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';

@@ -60,7 +60,7 @@ if (has('--pool')) {
     if (has('--tunnel')) out('正在向 Cloudflare 要網址…');
     const base = has('--tunnel') ? await connector.tunnel(port, () => { out('✘ Cloudflare 通道斷線了，請重新執行'); process.exit(1); }) : pub || `http://127.0.0.1:${port}`;
     out(`✔ 連接器執行中，關掉這個視窗就會停止\n\n${base}/${key}/mcp\n`);
-    out(base.startsWith('https:') ? '把上面整行網址加進 claude.ai → 設定 → 連接器 → 新增自訂連接器。\n這個網址等於鑰匙，拿到的人都能用你的電腦查價、改你的監看，不要公開。' : '這個網址只有這台電腦連得到。網頁版和手機要用的話，加上 --tunnel 或 --public（見 README）');
+    out(base.startsWith('https:') ? '把上面整行網址加進 claude.ai → 設定 → 連接器 → 新增自訂連接器。\n這個網址等於鑰匙，拿到的人都能用你的電腦查價、改你的監看，不要公開。' : '這個網址只有這台電腦連得到。網頁版和手機要用的話，加上 --tunnel 或 --public（見 docs/connector.md）');
     P.runNode();
   } catch (e) { out('✘ ' + e.message); process.exit(1); }
 } else {
