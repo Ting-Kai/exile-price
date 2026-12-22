@@ -95,7 +95,7 @@ const CLASS = { 'Wands': 'weapon.wand', 'Bows': 'weapon.bow', 'Crossbows': 'weap
   'Helmets': 'armour.helmet', 'Body Armours': 'armour.chest', 'Gloves': 'armour.gloves', 'Boots': 'armour.boots', 'Quivers': 'armour.quiver', 'Shields': 'armour.shield', 'Foci': 'armour.focus', 'Bucklers': 'armour.buckler',
   'Amulets': 'accessory.amulet', 'Belts': 'accessory.belt', 'Rings': 'accessory.ring', 'Jewels': 'jewel', 'Life Flasks': 'flask.life', 'Mana Flasks': 'flask.mana', 'Charms': 'flask.charm', 'Waystones': 'map.waystone', 'Tablet': 'map.tablet', 'Relics': 'sanctum.relic' };
 const RARITY = { Normal: 'normal', Magic: 'magic', Rare: 'rare', Unique: 'unique', Currency: 'currency', Gem: 'gem', 普通: 'normal', 魔法: 'magic', 稀有: 'rare', 傳奇: 'unique', 通貨: 'currency', 寶石: 'gem' };
-const TAGS = [[/\((implicit|固定|固性)\)/i, 'implicit'], [/\((rune|符文|增幅)\)/i, 'rune'], [/\((enchant|附魔)\)/i, 'enchant'], [/\((crafted|工藝|已工藝)\)/i, 'crafted'], [/\((desecrated|褻瀆)\)/i, 'desecrated'], [/\((fractured|破裂)\)/i, 'fractured']];
+export const ITEM_TAGS = [[/\((implicit|固定|固性)\)/i, 'implicit'], [/\((rune|符文|增幅)\)/i, 'rune'], [/\((enchant|附魔)\)/i, 'enchant'], [/\((crafted|工藝|已工藝)\)/i, 'crafted'], [/\((desecrated|褻瀆)\)/i, 'desecrated'], [/\((fractured|破裂)\)/i, 'fractured']];
 const NUM = /[+-]?\d+(?:\.\d+)?/g;
 const key = (s) => s.toLowerCase().replace(/\((local|部分)\)/g, '').replace(/[+-]?(?:\d+(?:\.\d+)?|#)/g, '#').replace(/[\s,，。.、]+/g, '');
 let tpl = null;
@@ -162,8 +162,8 @@ export async function parseItem(text) {
     for (const span of [3, 2, 1]) {
       const lines = body.slice(i, i + span);
       if (lines.length < span || lines.some((l) => !l || /^-{4,}$/.test(l))) continue;
-      const joined = lines.join('\n'), tag = TAGS.find(([re]) => re.test(joined));
-      const clean = TAGS.reduce((s, [re]) => s.replace(new RegExp(re.source, 'gi'), ''), joined).trim();
+      const joined = lines.join('\n'), tag = ITEM_TAGS.find(([re]) => re.test(joined));
+      const clean = ITEM_TAGS.reduce((s, [re]) => s.replace(new RegExp(re.source, 'gi'), ''), joined).trim();
       const m = matchLine(map, clean, tag ? tag[1] : 'explicit', isLocal);
       if (m) { out.stats.push(m); i += span - 1; break; }
     }

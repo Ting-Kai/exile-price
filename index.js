@@ -17,9 +17,9 @@ try {
   if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e;
   console.error('還沒安裝相依套件，請先在這個資料夾執行：npm install'); process.exit(1);
 }
-const [{ McpServer }, { StdioServerTransport }, { HOME, VERSION }, { priceTools, toolFor }, connector, P] = mods;
+const [{ McpServer }, { StdioServerTransport }, { HOME, VERSION }, { INSTRUCTIONS, priceTools, toolFor }, connector, P] = mods;
 const paired = () => { try { return P.pool(); } catch { return null; } };
-const build = () => { const s = new McpServer({ name: 'exile-price', version: VERSION }); priceTools(toolFor(s)); if (paired()) P.poolTools(toolFor(s)); return s; };
+const build = () => { const s = new McpServer({ name: 'exile-price', version: VERSION }, { instructions: INSTRUCTIONS }); priceTools(toolFor(s)); if (paired()) P.poolTools(toolFor(s)); return s; };
 
 const has = (k) => process.argv.includes(k), arg = (k) => { const i = process.argv.indexOf(k), v = i > 0 ? process.argv[i + 1] : undefined; return i < 0 ? undefined : v && !v.startsWith('--') ? v : ''; };
 if (has('--pool')) {

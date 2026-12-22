@@ -8,6 +8,8 @@
 - 「幫我找生命 100 以上、火抗 30 以上的腰帶，最便宜的 5 件」
 - 「這個連結現在最低多少？」加上官方市集的網址
 - 「Headhunter 現在行情？」「1 神聖石換多少混沌石？」
+- 「戒指有哪些後綴？火抗最高多少，物品等級要多少？」「這件還有空的前綴嗎？」
+- 「骷髏縱火者 20 級要多少精魂？」「獄火師有哪些昇華天賦？」
 - 「幫我監看這種戒指，便宜就通知我」（要先[加入 pool](#加入-pool大家一起查選用)）
 - 「看一下 `PlayerName#1234` 的角色 `MyWitch`，哪一件裝備最該換？」
 
@@ -138,9 +140,20 @@ Claude 會自己選要用哪一個。
 | `unique_prices` | 傳奇裝備行情 | `name`（英文名，可只打一部分） | 不會（poe.ninja） |
 | `currency_rates` | 神聖石、崇高石、混沌石匯率 | 選填 `league` | 不會（poe.ninja） |
 | `get_character` | 角色的裝備、珠寶、寶石 | `account`、`character`、選填 `league` | 通常不會；poe.ninja 沒有資料時會改問官方 |
+| `item_mods` | 某種裝備有哪些前綴、後綴、褻瀆、汙染詞綴，每一階的數值和物品等級；或查某條詞綴會出現在哪些裝備 | `item`、`stat`，選填 `kind`、`ilvl` | 不會（遊戲資料） |
+| `read_item` | 解析遊戲裡 Ctrl+C 的物品文字：前綴還是後綴、第幾階、剩幾個空位 | `text` | 不會（遊戲資料） |
+| `gem_info` | 技能、精魂、輔助寶石的說明和每一級數值 | `name`，選填 `level` | 不會（遊戲資料） |
+| `passive_info` | 天賦和昇華的效果 | `name`、`stat` 或 `ascendancy` | 不會（遊戲資料） |
+| `game_term` | 遊戲名詞和機制的說明 | `term` | 不會（遊戲資料） |
 | `find_stats` | 用中文或英文找詞綴 id | `text`，選填 `type`、`limit` | 不會（詞綴表一天抓一次） |
 | `list_filters` | 市集有哪些篩選欄位 | 選填 `group` | 不會（一天抓一次） |
 | `list_leagues` | 目前的聯盟 | 無 | 不會（6 小時抓一次） |
+
+**遊戲資料**來自 [RePoE](https://repoe-fork.github.io/poe2/)（直接從遊戲檔匯出，有繁體中文，MIT 授權）。程式裡沒有包資料，查的時候才從網站抓，並在電腦上留一份暫存；網站換版就自動換新，不用手動更新。每次回答都附上 `game_version`，遊戲剛改版時要等網站更新。
+
+- 詞綴出現的**機率查不到**：遊戲檔裡沒有，官方也沒公開。
+- `read_item` 遇到不只一種拆法時會列出可能的組合，不會硬猜。用 Ctrl+Alt+C 複製會標出前綴後綴，最準。
+- 工具會要求 Claude 先查再回答、查不到就說查不到，但 Claude 仍然可能說錯，重要的數字請看它查到的原始內容。
 
 下面四個要先[加入 pool](#加入-pool大家一起查選用) 才會出現：
 
@@ -199,7 +212,7 @@ Claude 會自己選要用哪一個。
 
 ## 隱私與安全
 
-- 只會連到 `www.pathofexile.com`、`pathofexile.tw`、`poe.ninja`；有加入 pool 的話，再加上 pool 主機。沒有遙測。
+- 只會連到 `www.pathofexile.com`、`pathofexile.tw`、`poe.ninja`、`repoe-fork.github.io`；有加入 pool 的話，再加上 pool 主機。沒有遙測。
 - 預設不會讓外面連進來。只有自己執行 `--connector` 時才會開一個只有本機連得到的連接埠，加上 `--tunnel` 才會經過 Cloudflare 對外。網址裡有隨機金鑰，不對的一律回 404。
 - 只在家目錄的 `.exile-price` 寫入快取、用量紀錄、連接器金鑰（`connector.json`）和 pool 網址（`pool.json`）。想換位置，設環境變數 `EXILE_PRICE_DATA`。
 - 查價工具都是唯讀，監看工具只會改你自己在 pool 上的監看。不會買東西，也不會傳訊息給賣家。
@@ -235,6 +248,7 @@ npm test
 | `index.js` | MCP 入口（stdio）和其他指令 |
 | `src/connector.js` | 連接器模式（HTTP）、Cloudflare 通道 |
 | `src/tools.js` | 工具的定義 |
+| `src/gamedata.js` | 遊戲資料：詞綴、物品解析、寶石、天賦、名詞 |
 | `src/pool.js` | pool 節點、監看工具（選用） |
 | `src/search.js` | 搜尋、取物品、快取 |
 | `src/limiter.js` | 限速，所有對外請求的唯一出口 |

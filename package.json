@@ -1,6 +1,6 @@
 {
   "name": "exile-price",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "PoE2 price check MCP server that runs on your own computer",
   "private": true,
   "type": "module",

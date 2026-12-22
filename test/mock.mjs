@@ -14,5 +14,27 @@ globalThis.fetch = async (u, o) => {
   if (u.includes('/search/')) return J({ id: 'Q' + n++, result: ['a', 'b'], total: 2 });
   if (u.includes('/fetch/')) return J({ result: u.split('/fetch/')[1].split('?')[0].split(',').map(item) });
   if (u.includes('poe.ninja')) return J({ core: { rates: { exalted: 200, chaos: 20 }, items: [] }, lines: [], items: [] });
+  if (u.includes('repoe-fork')) return repoe(decodeURIComponent(u.split('/poe2/')[1]));
   return J({ result: [] });
 };
+// 假的遊戲資料。MOCK_GAME：版本，"down" = 網站掛掉
+function repoe(p) {
+  const v = process.env.MOCK_GAME || '1.0'; fs.appendFileSync(process.env.MOCK_LOG + '.game', p + '\n');
+  if (v === 'down') return new Response('', { status: 503 });
+  if (!p) return new Response('RePoE - PoE2 version ' + v);
+  const zh = p.startsWith('Traditional'), t = (en, tw) => zh ? tw : en, f = p.split('/').pop().replace('.min.json', '');
+  const mod = (gen, type, lvl, name, text, tags, domain = 'item') => ({ domain, generation_type: gen, type, groups: [type], required_level: lvl, name, text, spawn_weights: [...tags.map((tag) => ({ tag, weight: 1 })), { tag: 'default', weight: 0 }] });
+  return J({
+    mods: { Life1: mod('prefix', 'Life', 1, 'Hale', t('+(10-19) to maximum Life', '+(10-19)最大生命'), ['ring']), Life2: mod('prefix', 'Life', 60, 'Virile', t('+(20-29) to maximum Life', '+(20-29)最大生命'), ['ring']),
+      Fire1: mod('suffix', 'Fire', 1, 'Whelpling', t('+(6-10)% to [Resistances|Fire Resistance]', '+(6-10)%[Resistances|火焰抗性]'), ['ring', 'boots']), Speed: mod('prefix', 'Speed', 1, 'Runner', t('10% increased Movement Speed', '增加10%移動速度'), ['boots']),
+      RareP: mod('prefix', 'RareP', 1, 'Magpie', t('(8-11)% increased Rarity of Items found', '增加(8-11)%找到的物品稀有度'), ['ring']), RareS: mod('suffix', 'RareS', 1, 'Plunder', t('(6-10)% increased Rarity of Items found', '增加(6-10)%找到的物品稀有度'), ['ring']) },
+    base_items: { r: { name: t('Ruby Ring', '紅玉戒指'), item_class: 'Ring', domain: 'item', release_state: 'released', tags: ['ring', 'default'], implicits: [], drop_level: 1 }, b: { name: t('Rough Boots', '粗製靴'), item_class: 'Boots', domain: 'item', release_state: 'released', tags: ['boots', 'str_armour', 'default'], implicits: [], drop_level: 1 } },
+    item_classes: { Ring: { name: t('Rings', '戒指') }, Boots: { name: t('Boots', '鞋子') } },
+    skill_gems: { g: { base_item: { display_name: t('Test Bolt', '測試箭'), release_state: 'released' }, gem_type: 'active', tags: ['spell'], grants_skills: ['s'], recommended_supports: [] } },
+    skills: { s: { active_skill: { display_name: t('Test Bolt', '測試箭'), description: '', types: [], weapon_restrictions: [] }, cast_time: 800, static: {}, per_level: { 1: { costs: { Mana: 5 } }, 20: { costs: { Mana: 50 }, reservations: { spirit: 30 } } }, stat_sets: [{ per_level: { 20: { stat_text: { d: t('Deals 9 [Fire] Damage', '造成9[Fire|火焰]傷害') } } }, static: { quality_stats: [{ stat: '+{x}%', stats: { x: 500 } }] } }] } },
+    keywords: { Spirit: { term: t('Spirit', '精魂'), definition: t('Reserve [Power|power]', '保留能量') } },
+    Default: { passives: { 1: { name: t('Oath', '誓言'), is_notable: true, ascendancy: 'W1', stats: { 'dmg_+%': -10, regen: 120, odd: 1 } } } },
+    ascendancies: { W1: { name: t('Infernalist', '獄火師') } }, stat_value_handlers: { negate: { type: 'int', multiplier: -1 }, pm: { type: 'int', divisor: 60 } }, passive_skill_stat_descriptions: [],
+    stat_descriptions: [{ ids: ['dmg_+%'], [t('English', 'Traditional Chinese')]: [{ condition: [{ min: 1 }], format: ['#'], index_handlers: [[]], string: '{0}% up' }, { condition: [{ max: -1 }], format: ['#'], index_handlers: [['negate']], string: t('{0}% reduced', '減少{0}%') }] }, { ids: ['regen'], [t('English', 'Traditional Chinese')]: [{ condition: [{}], format: ['+#'], index_handlers: [['pm']], string: '{0:+d} regen' }] }],
+  }[f] || {});
+}

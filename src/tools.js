@@ -4,9 +4,12 @@ import { defaultLeague, leagues, rates, rawFilters, refreshRates, refreshUnique,
 import { getCharacter } from './character.js';
 import { budget as localBudget } from './limiter.js';
 import { parseLink } from './links.js';
+import { gameTerm, gemInfo, itemMods, passiveInfo, readItem } from './gamedata.js';
 import { direct } from './query.js';
 import { priceCheck } from './search.js';
 
+// 給 AI 的總則：先查再答
+export const INSTRUCTIONS = '回答 Path of Exile 2 的問題前，先用這裡的工具查，不要憑記憶回答：詞綴、前綴後綴、階級用 item_mods；使用者貼上物品文字用 read_item；技能和輔助寶石用 gem_info；天賦和昇華用 passive_info；遊戲名詞和機制用 game_term；價格用 search_items 或 unique_prices；角色裝備用 get_character。查不到就直接說查不到，自己推論的部分要說是推論。引用遊戲資料時附上 game_version。';
 export const asText = (obj) => ({ content: [{ type: 'text', text: JSON.stringify(obj, null, 2) }] });
 export const parseQuery = (q) => { const o = typeof q === 'string' ? JSON.parse(q) : q; if (!o?.query) throw new Error('query_json 需要有 "query" 欄位'); return o; };
 export const toolFor = (server) => (name, title, description, inputSchema, fn, readOnly = true) => server.registerTool(name, { title, description, inputSchema, annotations: readOnly ? { readOnlyHint: true } : undefined }, async (a) => {
@@ -73,6 +76,27 @@ export function priceTools(tool, { quota = () => {}, budget = localBudget } = {}
     const at = await refreshRates(league), { exalted: ex, chaos: ch } = await rates(league);
     return { league, source: 'poe.ninja', fetched_at: at, base: 'divine', exalted_per_divine: ex, chaos_per_divine: ch, exalted_per_chaos: ex && ch ? +(ex / ch).toFixed(3) : null };
   });
+
+  // ---------- 遊戲資料（不花查價額度） ----------
+  tool('item_mods', '查詞綴、前綴後綴、階級', '查某種裝備會有哪些前綴、後綴、褻瀆和汙染詞綴，每條有幾階、數值範圍、需要的物品等級；或反過來查某條詞綴會出現在哪些裝備。資料來自遊戲檔，不花查價額度。關於詞綴的問題一律先查這個，不要憑記憶回答。', {
+    item: z.string().optional().describe('裝備類別或底子，中英文皆可，例如「戒指」「Body Armours」「Ruby Ring」。不給 = 查哪些裝備有這條詞綴'),
+    stat: z.string().optional().describe('只看含有這些字的詞綴，例如「火焰抗性」「movement speed」；有給才會列出每一階'),
+    kind: z.enum(['prefix', 'suffix', 'corrupted', 'desecrated']).optional().describe('只看前綴、後綴、汙染或褻瀆'),
+    ilvl: z.number().int().min(1).max(100).optional().describe('物品等級，只看這個等級能出現的階級'),
+  }, itemMods);
+
+  tool('read_item', '解析物品文字', '使用者貼上遊戲裡 Ctrl+C（或 Ctrl+Alt+C）的裝備文字時用。判斷每條是前綴還是後綴、第幾階、數值範圍，還剩幾個空位。certain=false 代表有不只一種可能。這不是查價。', { text: z.string().min(10).max(8000).describe('整段物品文字，英文或繁體中文') }, readItem);
+
+  tool('gem_info', '查技能寶石', '查技能、精魂、輔助寶石：說明、每一級的消耗、保留精魂、傷害、冷卻、品質效果、遊戲推薦的輔助。不要憑記憶回答數值。', {
+    name: z.string().min(1).describe('寶石名稱，中英文皆可'), level: z.number().int().min(1).max(40).optional().describe('要看幾級；不給 = 1 級和 20 級'),
+  }, gemInfo);
+
+  tool('passive_info', '查天賦和昇華', '查天賦樹和昇華的天賦效果。可以用名稱、效果文字，或列出某個昇華的全部天賦。', {
+    name: z.string().optional().describe('天賦名稱，中英文皆可'), stat: z.string().optional().describe('效果包含的文字，例如「召喚物 傷害」'),
+    ascendancy: z.string().optional().describe('昇華名稱，例如 "Infernalist"'), limit: z.number().int().min(1).max(50).optional().describe('最多幾筆，預設 15'),
+  }, passiveInfo);
+
+  tool('game_term', '查遊戲名詞和機制', '查遊戲內建的名詞說明，例如精魂、破甲、能量護盾、點燃。', { term: z.string().min(1).describe('名詞，中英文皆可') }, gameTerm);
 
   tool('get_character', '讀取角色裝備', '讀取 PoE2 角色目前的裝備：每個欄位的物品名稱、底子、詞綴、珠寶、護符、藥劑、技能寶石與輔助寶石。來源依序：1. poe.ninja 的 Path of Building 匯出（角色要被 poe.ninja 收錄，個人檔案要公開）；2. pathofexile.com 官方角色資料（通常要登入）。每次都向 poe.ninja 重新抓；fetched_at 是抓取時間，不是遊戲內的時間：poe.ninja 自己還沒同步到的新裝備，要先到 profile_url 按更新。有 stale 代表這次沒抓到，是舊資料。account 可寫 "name#1234" 或 poe.ninja 網址裡的 "name-1234"。', {
     account: z.string().describe('帳號，例如 "PlayerName#1234" 或 "PlayerName-1234"'),

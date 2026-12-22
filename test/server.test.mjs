@@ -35,6 +35,25 @@ test('工具清單和 manifest 一致，查價換算成神聖石', async () => {
   assert.match((await call('search_items', {})).err, /query_json/);
 });
 
+test('遊戲資料：詞綴、物品解析、寶石、天賦、名詞，換版自動更新', async () => {
+  const env = box(), { call } = await start(env), item = (...l) => ({ text: ['物品種類: 戒指', '稀有度: 稀有', '某某', '紅玉戒指', '--------', '物品等級: 50', '--------', ...l].join('\n') });
+  const a = await call('item_mods', { item: '戒指', stat: '生命' }); assert.equal(a.game_version, '1.0'); assert.deepEqual(a.results[0].all_tiers.map((t) => [t.tier, t.needs_ilvl]), [[1, 60], [2, 1]]);
+  assert.equal((await call('item_mods', { item: 'ring', ilvl: 50, kind: 'prefix' })).results.find((r) => /生命/.test(r.text)).best_tier, 2);
+  assert.deepEqual((await call('item_mods', { stat: '火抗' })).results.map((r) => r.item), ['戒指 Rings', '鞋子 Boots']);
+  assert.match((await call('item_mods', { item: '戒指', stat: '移速' })).err, /沒有符合/);
+  const r = await call('read_item', item('+15最大生命', '+8%火焰抗性')); assert.equal(r.certain, true); assert.deepEqual(r.affixes.map((x) => [x.kind, x.tier]), [['前綴', 2], ['後綴', 1]]); assert.equal(r.open_prefixes, 2);
+  const m = await call('read_item', item('增加9%找到的物品稀有度')); assert.equal(m.certain, false); assert.equal(m.possibilities, 2); // 前綴或後綴都有可能
+  assert.equal((await call('read_item', item('+99最大生命'))).solved, false); assert.equal((await call('read_item', item('{ 前綴 "Magpie" }', '增加9%找到的物品稀有度'))).certain, true);
+  const g = await call('gem_info', { name: '測試箭' }); assert.equal(g.skills[0].levels[1].reservation, '精魂 30'); assert.deepEqual(g.skills[0].quality_20, ['+10%']); assert.match(g.skills[0].levels[1].effects[0].lines[0], /造成9火焰傷害/);
+  assert.deepEqual((await call('passive_info', { ascendancy: '獄火師' })).results[0].effects, ['減少10%', '+2 regen', '[odd 1]']);
+  assert.equal((await call('game_term', { term: 'spirit' })).results[0].text, '保留能量'); assert.match((await call('game_term', { term: '沒有的' })).err, /不要憑記憶/);
+  const files = () => fs.readFileSync(env.MOCK_LOG + '.game', 'utf8').split('\n').filter((x) => /mods/.test(x)).length, n = files();
+  assert.equal((await (await start(env)).call('item_mods', { item: '戒指' })).game_version, '1.0'); assert.equal(files(), n, '同一版不重抓');
+  assert.equal((await (await start({ ...env, MOCK_GAME: 'down' })).call('item_mods', { item: '戒指' })).game_version, '1.0');
+  assert.equal((await (await start({ ...env, MOCK_GAME: '1.1' })).call('item_mods', { item: '戒指' })).game_version, '1.1');
+  assert.ok(!fs.existsSync(env.MOCK_LOG), '不能花官方額度');
+});
+
 test('兩個程式同時查，合計不超過限速', { timeout: 90000 }, async () => {
   const env = box(), a = await start(env), b = await start(env), t0 = Date.now();
   const rs = await Promise.all([a, b].flatMap((s, i) => Array.from({ length: 5 }, (_, k) => s.call('search_items', q(100 * i + k)))));
@@ -66,7 +85,7 @@ test('連接器：有金鑰才連得到，通道網址正確，換金鑰後舊�
   try {
     const a = await run(); assert.match(a.url, new RegExp('^http://127.0.0.1:' + port + '/[\\w-]{43}/mcp$'));
     const c = new Client({ name: 'test', version: '1' }); await c.connect(new StreamableHTTPClientTransport(new URL(a.url))); open.push(c);
-    assert.equal((await c.listTools()).tools.length, 7);
+    assert.equal((await c.listTools()).tools.length, 12); assert.match(c.getInstructions(), /不要憑記憶/);
     assert.equal(JSON.parse((await c.callTool({ name: 'search_items', arguments: q(1) })).content[0].text).total, 2);
     const st = async (u, o) => (await fetch(u, o)).status, post = (body) => ({ method: 'POST', body });
     assert.equal(await st(a.url.replace(/[\w-]{43}/, 'x'.repeat(43)), post('{}')), 404); assert.equal(await st('http://127.0.0.1:' + port + '/'), 404);
@@ -102,7 +121,7 @@ test('pool：配對、領工作、回傳、守出借上限，監看工具轉給�
   try {
     const bad = await setup(base + '/old-key/api/pool'); assert.match(bad, /不認得這個網址/); assert.doesNotMatch(bad, /old-key/);
     assert.match(await setup('https://example.com/k/mcp'), /這是連接器網址/);
-    const plain = await start(env); assert.equal((await plain.c.listTools()).tools.length, 7); // 沒加入就沒有監看工具，也不會輪詢
+    const plain = await start(env); assert.equal((await plain.c.listTools()).tools.length, 12); // 沒加入就沒有監看工具，也不會輪詢
     assert.ok(!seen.some((x) => x.type === 'poll'));
     assert.match(await setup(base + '/good-key/api/pool'), /已連上「測試 pool」/);
     run = node(); await until(() => /最多出借 10%/.test(run.o));
@@ -114,7 +133,7 @@ test('pool：配對、領工作、回傳、守出借上限，監看工具轉給�
     assert.ok(over.wait > 200000);
     for (const [i, x] of [{ kind: 'get', url: 'http://127.0.0.1/' }, { kind: 'fetch', ids: ['../x'] }, { kind: 'fetch', ids: ['a'], query: 'x&y' }].entries()) { give({ id: 'b' + i, ...x }); assert.match((await result('b' + i)).error, /不支援/); }
     assert.equal(fs.readFileSync(env.MOCK_LOG, 'utf8').trim().split('\n').length, 2);
-    const s = await start(env); assert.equal((await s.c.listTools()).tools.length, 11);
+    const s = await start(env); assert.equal((await s.c.listTools()).tools.length, 16);
     assert.deepEqual(await s.call('set_watch', { name: 'x', ...q(1) }), { got: 'set_watch' }); assert.equal((await s.call('remove_watch', { name: 'bad' })).err, '主機說不行');
     assert.match(await setup('off'), /已退出/); assert.match((await s.call('list_watches')).err, /還沒加入/);
     await until(() => run.exitCode !== null); // 退出後自己停
