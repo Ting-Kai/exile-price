@@ -68,11 +68,14 @@ export function equipStats(it) {
 
 // 7. 只搜得到這一件的篩選條件（Item Type + 2–3 條 min=max 的 stat）
 export const KEY_STAT = [/maximum Life$/i, /Resistances?$/i, /maximum Energy Shield$/i, /increased Physical Damage$/i, /Attack Speed$/i, /Critical/i, /Spirit$/i, /Movement Speed$/i, /to (Strength|Dexterity|Intelligence|all Attributes)$/i, /Charm Slot/i];
-export function exactFilter(it, league) {
+const PRICE_OPTIONS = new Set(['aug', 'transmute', 'exalted', 'regal', 'chaos', 'vaal', 'alch', 'divine', 'annul', 'mirror']); // 官方價格篩選能指定的通貨
+// 有給 listing 就再加上賣家、直購和價格，打開官方市集只剩這一件。價格只設上限，賣家降價後連結還能用
+export function exactFilter(it, league, listing) {
   const cands = [];
   for (const { m, text } of allMods(it)) {
     if (typeof m !== 'object' || !m.hash) continue;
     const nums = text.match(/[+-]?\d+(?:\.\d+)?/g) || [];
+    if (!nums.length && m.domain === 'explicit' && m.hash.includes('|')) cands.push({ id: m.hash.replace(/^stat\./, ''), text, prio: -1, implicit: false }); // 沒有數字、選一種的詞綴（例如 Greater Leadership Affinity）：最能分辨是哪一件
     if (nums.length !== 1) continue;
     const prio = KEY_STAT.findIndex((re) => re.test(text));
     cands.push({ id: m.hash.replace(/^stat\./, ''), text, value: Math.abs(Number(nums[0])) * (/^-|reduced/i.test(text) ? -1 : 1), prio: prio < 0 ? 99 : prio, implicit: m.domain === 'implicit' });
@@ -83,13 +86,18 @@ export function exactFilter(it, league) {
     query: {
       status: { option: 'any' },
       type: it.baseType,
-      stats: [{ type: 'and', filters: pick.map((c) => ({ id: c.id, value: { min: c.value, max: c.value } })) }],
+      stats: [{ type: 'and', filters: pick.map((c) => ({ id: c.id, ...(c.value == null ? {} : { value: { min: c.value, max: c.value } }) })) }],
     },
     sort: { price: 'asc' },
   };
   if (it.rarity === 'Unique' && it.name) query.query.name = it.name;
+  const seller = listing?.account?.name, price = listing?.price, filters = {}, more = [];
+  if (seller) { filters.account = { input: seller }; more.push('Seller Account: ' + seller); }
+  if (price?.amount > 0 && PRICE_OPTIONS.has(price.currency)) { filters.price = { max: price.amount, option: price.currency }; more.push('Buyout Price: max ' + price.amount + ' ' + price.currency); }
+  if (seller) query.query.filters = { trade_filters: { filters } };
+  if (seller && listing.fee != null) query.query.status = { option: 'securable' };
   return {
-    english: [ 'Item Type: ' + it.baseType + (query.query.name ? ' (' + query.query.name + ')' : ''), ...pick.map((c) => c.text + '  → min ' + c.value + ' / max ' + c.value) ],
+    english: [ 'Item Type: ' + it.baseType + (query.query.name ? ' (' + query.query.name + ')' : ''), ...pick.map((c) => c.value == null ? c.text : c.text + '  → min ' + c.value + ' / max ' + c.value), ...(seller ? more : []) ],
     query_json: query,
     url: tradeLink(league, query),
   };
@@ -123,6 +131,6 @@ export function slimItem(r, ctx) {
     seller_status: online ? (online.status || 'online') : 'offline',
     whisper: l.whisper || null,
     listed: l.indexed,
-    exact_filter: exactFilter(it, ctx.league),
+    exact_filter: exactFilter(it, ctx.league, l),
   };
 }

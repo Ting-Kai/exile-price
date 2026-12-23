@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "exile-price",
   "display_name": "Exile Price（PoE2 查價）",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "在自己的電腦上查 Path of Exile 2 市集價格、傳奇行情、匯率和角色裝備。",
   "long_description": "用你自己的網路向 Path of Exile 2 官方市集和 poe.ninja 查價，不用登入、不用 API key。非 Grinding Gear Games 官方工具。",
   "author": {

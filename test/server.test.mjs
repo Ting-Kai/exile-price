@@ -139,3 +139,16 @@ test('pool：配對、領工作、回傳、守出借上限，監看工具轉給�
     await until(() => run.exitCode !== null); // 退出後自己停
   } finally { run?.kill(); web.closeAllConnections(); web.close(); }
 });
+
+test('物品連結只剩那一件：詞綴、賣家、價格上限、直購', async () => {
+  process.env.EXILE_PRICE_DATA = box().EXILE_PRICE_DATA;
+  const { exactFilter } = await import('../src/items.js'), { parseLink } = await import('../src/links.js');
+  const it = { baseType: 'Sapphire Ring', rarity: 'Rare', explicitMods: [{ description: '+80 to maximum Life', hash: 'stat.explicit.stat_1', domain: 'explicit' }] };
+  const at = (listing) => parseLink(exactFilter(it, 'Test League', listing).url).query, l = { account: { name: 'Seller#1234' }, price: { amount: 2, currency: 'divine' }, fee: 5 };
+  const a = at(l); assert.deepEqual(a.filters.trade_filters.filters, { account: { input: 'Seller#1234' }, price: { max: 2, option: 'divine' } }); assert.equal(a.status.option, 'securable');
+  assert.deepEqual(at({ ...l, price: { amount: 2, currency: 'other' }, fee: undefined }).filters.trade_filters.filters, { account: { input: 'Seller#1234' } }); // 篩選沒有的通貨就不設價格
+  assert.equal(at({ ...l, fee: undefined }).status.option, 'any');
+  assert.equal(at().filters, undefined);
+  it.explicitMods.push({ description: 'Grants [X::6|Greater Leadership Affinity]', hash: 'stat.explicit.stat_2|6', domain: 'explicit' });
+  assert.deepEqual(at(l).stats[0].filters, [{ id: 'explicit.stat_2|6' }, { id: 'explicit.stat_1', value: { min: 80, max: 80 } }]); // 沒有數字的詞綴也要用
+});

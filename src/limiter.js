@@ -3,6 +3,7 @@
 // 2. 標頭沒寫的「總請求密度」限制：搜尋、取物品、資料加起來一起算（HOST_RULES）
 //    2026-12-21、22 幾次 429 都發生在公布額度還剩很多的時候，回應只有 retry-after: 600；
 //    被罰前 60 秒送了 18 個請求，而沒事的時候最高是 10 個，所以上限訂在 9
+//    2026-12-23 又一次：前 60 秒 9 個、前 300 秒 19 個就被罰，所以 300 秒從 20 降到 15（不要調高）
 // 4. 同一台電腦的所有程式（bot、每個 Claude 視窗）共用同一份紀錄：送出前上鎖、重讀、記帳
 // 3. 429 依 Retry-After 停止，只停那個網站；解除後一小時內再放慢三成
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import { HOME, TRADE, UA, pause, settings, sleep, writeFileAtomic } from './core
 
 const RL_FILE = path.join(HOME, 'ratelimit.json');
 const MIN_GAP = { poe: 2000, tw: 2000, ninja: 300 }, H6 = 21600000;
-const HOST_RULES = { poe: [[3, 6], [6, 30], [9, 60], [20, 300]], tw: [[5, 10], [15, 60]], ninja: [[12, 10], [40, 60]] };
+const HOST_RULES = { poe: [[3, 6], [6, 30], [9, 60], [15, 300]], tw: [[5, 10], [15, 60]], ninja: [[12, 10], [40, 60]] };
 const DEFAULT_RULES = { // 收到新標頭會自動更新
   search: [[5, 10], [15, 60], [30, 300], [600, 21600]],
   fetch: [[12, 4], [16, 12], [50, 300], [1000, 21600]],
@@ -80,12 +81,12 @@ function waitNeeded(pol, bg, now) {
   let until = Math.max(st.blocked[host] || 0, st.blocked[pol] || 0, (st.last?.[host] || 0) + MIN_GAP[host]);
   if (bg && host === 'poe' && st.last429) until = Math.max(until, (st.blocked.poe || 0) + 30 * 60000); // 背景監看多停 30 分鐘
   const slow = host === 'poe' && recentlyPunished(now) ? 0.7 : 1;
-  const check = (hits, rules, share) => {
+  const check = (hits, rules, share) => { // 多等 1.5 秒：記帳和官方收到的時間會差一點
     hits = hits.slice().sort((a, b) => a - b);
     for (const [max, period] of rules) {
       const allowed = Math.max(1, Math.floor(max * share(period)));
-      const inWin = hits.filter((t) => now - t < period * 1000);
-      if (inWin.length >= allowed) until = Math.max(until, inWin[inWin.length - allowed] + period * 1000 + 500);
+      const inWin = hits.filter((t) => now - t < period * 1000 + 1500);
+      if (inWin.length >= allowed) until = Math.max(until, inWin[inWin.length - allowed] + period * 1000 + 1500);
     }
   };
   check(hostHits(host), HOST_RULES[host], (period) => (bg ? (period >= 300 ? 0.7 : 0.5) : 1) * slow);
@@ -184,5 +185,5 @@ export function limiterStatus() {
 }
 export function budget() { // 給 MCP 工具的剩餘額度
   const now = Date.now(), s = limiterStatus(), used = (sec) => hostHits('poe').filter((t) => now - t < sec * 1000).length;
-  return { requests_60s: used(60) + '/9', requests_300s: used(300) + '/20', next_search_in_s: Math.ceil(s.wait_ms / 1000), locked_until: s.locked_until || undefined };
+  return { requests_60s: used(60) + '/9', requests_300s: used(300) + '/15', next_search_in_s: Math.ceil(s.wait_ms / 1000), locked_until: s.locked_until || undefined };
 }

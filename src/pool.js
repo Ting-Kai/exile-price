@@ -10,7 +10,7 @@ import { budget, waitFor, withPriority } from './limiter.js';
 import { runJob } from './search.js';
 
 const FILE = path.join(HOME, 'pool.json'), LOCK = path.join(HOME, 'pool.lock');
-const MAX_300S = 20; // 跟 limiter.js 的 5 分鐘上限一樣，出借比例照這個算
+const MAX_300S = 15; // 跟 limiter.js 的 5 分鐘上限一樣，出借比例照這個算
 export const PROTOCOL = 1;
 
 export function parsePool(s) {
@@ -43,7 +43,7 @@ export function checkJob(j) { // 只認得兩種工作，其他一律不做
   throw new Error('不支援的工作');
 }
 const lent = []; // 最近 5 分鐘替 pool 送出的請求
-const quota = () => Math.max(1, Math.floor(MAX_300S * share / 100));
+const quota = () => Math.max(1, Math.round(MAX_300S * share / 100));
 function lentWait(now = Date.now()) {
   while (lent.length && now - lent[0] > 300000) lent.shift();
   return lent.length < quota() ? 0 : lent[lent.length - quota()] + 300000 - now;
