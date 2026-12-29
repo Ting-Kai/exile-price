@@ -6,7 +6,7 @@ import { cached } from './data.js';
 import { clean } from './items.js';
 import { ITEM_TAGS } from './query.js';
 
-const SITE = 'https://repoe-fork.github.io/poe2/', ZH = 'Traditional%20Chinese/', FORMAT = 1; // 整理方式有改就加 1
+const SITE = 'https://repoe-fork.github.io/poe2/', ZH = 'Traditional%20Chinese/', FORMAT = { passives: 2 }; // 整理方式有改就把那一種加 1，沒寫的是 1
 async function get(p, json = true) {
   const r = await fetch(SITE + p, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(90000) });
   if (!r.ok) throw new Error(`遊戲資料網站回應 ${r.status}`);
@@ -20,8 +20,8 @@ const siteVersion = () => cached('game-version', 1800000, async () => {
 });
 const mem = new Map(), pending = new Map();
 async function section(name) {
-  const version = await siteVersion().catch(() => null), file = path.join(CACHE, `game-${name}.json`);
-  const current = (d) => d?.format === FORMAT && (!version || d.version === version); // 網站連不上時先用手上的
+  const format = FORMAT[name] || 1, version = await siteVersion().catch(() => null), file = path.join(CACHE, `game-${name}.json`);
+  const current = (d) => d?.format === format && (!version || d.version === version); // 網站連不上時先用手上的
   if (current(mem.get(name))) return mem.get(name);
   if (pending.has(name)) return pending.get(name);
   const disk = readJson(file, null);
@@ -29,12 +29,12 @@ async function section(name) {
   if (!version) throw new Error('遊戲資料網站連不上，請稍後再試');
   const p = (async () => {
     try {
-      const d = { format: FORMAT, version, data: await BUILD[name]() };
+      const d = { format, version, data: await BUILD[name]() };
       writeFileAtomic(file, JSON.stringify(d));
       mem.set(name, d);
       return d;
     } catch (e) {
-      if (disk?.format === FORMAT) return { ...disk, old: true };
+      if (disk?.format === format) return { ...disk, old: true };
       throw new Error('遊戲資料抓不下來：' + e.message);
     } finally { pending.delete(name); }
   })();
@@ -101,12 +101,13 @@ const BUILD = {
     const [t, zt] = await two('passive_skill_trees/Default'), [a, za] = await two('ascendancies'), handlers = await get('stat_value_handlers.min.json');
     const [p1, z1] = await two('stat_translations/stat_descriptions'), [p2, z2] = await two('stat_translations/passive_skill_stat_descriptions');
     const index = (lists, lang) => { const m = new Map(); for (const l of lists) for (const x of l) if (x[lang]) for (const i of x.ids) m.set(i, { ids: x.ids, v: x[lang] }); return m; };
-    const en = index([p1, p2], 'English'), zh = index([z1, z2], 'Traditional Chinese'), out = [];
+    const en = index([p1, p2], 'English'), zh = index([z1, z2], 'Traditional Chinese'), roots = new Set((t.roots || []).map(String)), out = [];
     for (const [id, x] of Object.entries(t.passives)) {
-      if (unused(x.name) || !Object.keys(x.stats || {}).length || x.is_ascendancy_starting_node) continue;
+      if (unused(x.name)) continue;
+      const start = x.is_ascendancy_starting_node || roots.has(id), bare = start || !Object.keys(x.stats || {}).length || undefined; // bare：沒有效果文字，只有讀角色的天賦樹才用得到
       const asc = x.ascendancy ? { en: a[x.ascendancy]?.name, zh: za[x.ascendancy]?.name } : null;
       if (asc && unused(asc.en)) continue;
-      out.push({ en: x.name, zh: zt.passives[id]?.name, kind: x.is_keystone ? '核心天賦' : x.is_notable ? '重要天賦' : '小天賦', asc, t: render(x.stats, en, handlers), tz: render(x.stats, zh, handlers) });
+      out.push({ id, bare, en: clean(x.name), zh: clean(zt.passives[id]?.name || ''), kind: start ? '起點' : x.is_jewel_socket ? '珠寶插槽' : x.is_keystone ? '核心天賦' : x.is_notable ? '重要天賦' : '小天賦', asc, t: render(x.stats, en, handlers), tz: render(x.stats, zh, handlers) });
     }
     return out;
   },
@@ -316,10 +317,32 @@ export async function gameTerm({ term }) {
   if (!list.length) throw missing(S, `「${term}」這個名詞`);
   return { ...from(S), note: hit.length ? undefined : '沒有這個名詞，以下是說明裡有提到的', results: list.slice(0, 5).map((x) => ({ term: label(x), text: x.text, text_en: x.text_en })), others: list.length > 5 ? list.slice(5, 25).map(label) : undefined };
 }
+// 角色點過的天賦 → 名稱和效果。nodes：編號；sets：{ 1: [編號], 2: [編號] } 只在該武器組生效；variants：編號 → 實際選的效果；attrs：編號 → 選的能力值
+export async function passiveTree({ nodes, sets = {}, variants = {}, attrs = {} }) {
+  const S = await section('passives'), all = new Map(S.data.map((x) => [x.id, x])), groups = new Map(), attributes = {}, unknown = [];
+  const setOf = (id) => [1, 2].find((n) => sets[n]?.includes(id)); let points = 0, sockets = 0;
+  for (const id of nodes) {
+    const x = all.get(id), v = variants[id] ? all.get(variants[id]) : null;
+    if (x?.kind === '起點') continue;
+    points++;
+    if (!x || (variants[id] && !v)) { unknown.push(id); continue; }
+    if (x.kind === '珠寶插槽') { sockets++; continue; }
+    const set = setOf(id), y = v || x;
+    if (attrs[id] && !set) { const a = attributes[attrs[id]] ||= { count: 0, effect: x.tz.join('；') }; a.count++; continue; }
+    const k = [y.en, y.t.join(), x.kind, x.asc?.en, set, attrs[id]].join('|');
+    if (groups.has(k)) groups.get(k).count++; else groups.set(k, { y, kind: x.asc ? '昇華' : x.kind, asc: x.asc, set, attr: attrs[id], count: 1 });
+  }
+  const pick = (kind) => [...groups.values()].filter((g) => g.kind === kind).sort((a, b) => b.count - a.count).map((g) => ({ name: label(g.y), effects: g.y.tz.length ? g.y.tz : ['遊戲資料沒有這個天賦的效果文字'], count: g.count > 1 ? g.count : undefined, chosen: g.attr, weapon_set: g.set }));
+  return {
+    ...from(S), allocated: points, keystones: pick('核心天賦'), notables: pick('重要天賦'), ascendancy: pick('昇華'), small: pick('小天賦'), attributes, jewel_sockets: sockets,
+    unknown_nodes: unknown.length ? unknown : undefined,
+    note: 'allocated 含昇華天賦；effects 是一個天賦的效果，count 是點了幾個；attributes 是自選能力值的天賦各選了什麼；weapon_set 代表只在那個武器組生效。樹上的珠寶在 jewels' + (unknown.length ? '；unknown_nodes 在遊戲資料裡找不到，直接說查不到' : ''),
+  };
+}
 export async function passiveInfo({ name, stat, ascendancy, limit = 15 }) {
   if (!name && !stat && !ascendancy) throw new Error('請給 name、stat 或 ascendancy');
   const S = await section('passives');
-  let list = S.data;
+  let list = S.data.filter((x) => !x.bare);
   if (ascendancy) {
     const a = byName([...new Map(list.filter((x) => x.asc).map((x) => [x.asc.en, x.asc])).values()], ascendancy)[0];
     if (!a) throw missing(S, `「${ascendancy}」這個昇華`);

@@ -70,7 +70,7 @@ npm run check
 | 物品 | 解析複製的物品文字，找出階級和空位 | `read_item` |
 | 寶石和天賦 | 技能寶石每級數值、天賦和昇華效果 | `gem_info`、`passive_info` |
 | 遊戲名詞 | 遊戲內建的機制說明 | `game_term` |
-| 角色 | 公開角色的裝備、珠寶和寶石 | `get_character` |
+| 角色 | 公開角色的裝備、珠寶、寶石和天賦 | `get_character` |
 
 另有 `find_stats`、`list_filters`、`list_leagues` 協助組合搜尋條件。完整參數見[規格](docs/reference.md)。
 

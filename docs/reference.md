@@ -11,7 +11,7 @@ Claude 會自己選要用哪一個。
 | `search_items` | 查市集上符合條件的物品 | `trade_url` 或 `query_json`，選填 `league`、`limit`（1～20，預設 10）、`offset`、`fresh` | 會：搜尋 1 次＋每 10 件 1 次 |
 | `unique_prices` | 傳奇裝備行情 | `name`（英文名，可只打一部分） | 不會（poe.ninja） |
 | `currency_rates` | 神聖石、崇高石、混沌石匯率 | 選填 `league` | 不會（poe.ninja） |
-| `get_character` | 角色的裝備、珠寶、寶石 | `account`、`character`、選填 `league` | 通常不會；poe.ninja 沒有資料時會改問官方 |
+| `get_character` | 角色的裝備、珠寶、寶石和點過的天賦 | `account`、`character`、選填 `league` | 通常不會；poe.ninja 沒有資料時會改問官方 |
 | `item_mods` | 某種裝備有哪些前綴、後綴、褻瀆、汙染詞綴，每一階的數值和物品等級；或查某條詞綴會出現在哪些裝備 | `item`、`stat`，選填 `kind`、`ilvl` | 不會（遊戲資料） |
 | `read_item` | 解析遊戲裡 Ctrl+C 的物品文字：前綴還是後綴、第幾階、剩幾個空位 | `text` | 不會（遊戲資料） |
 | `gem_info` | 技能、精魂、輔助寶石的說明和每一級數值 | `name`，選填 `level` | 不會（遊戲資料） |

@@ -9,7 +9,7 @@ import { direct } from './query.js';
 import { priceCheck } from './search.js';
 
 // 給 AI 的總則：先查再答
-export const INSTRUCTIONS = '回答 Path of Exile 2 的問題前，先用這裡的工具查，不要憑記憶回答：詞綴、前綴後綴、階級用 item_mods；使用者貼上物品文字用 read_item；技能和輔助寶石用 gem_info；天賦和昇華用 passive_info；遊戲名詞和機制用 game_term；價格用 search_items 或 unique_prices；角色裝備用 get_character。查不到就直接說查不到，自己推論的部分要說是推論。引用遊戲資料時附上 game_version。';
+export const INSTRUCTIONS = '回答 Path of Exile 2 的問題前，先用這裡的工具查，不要憑記憶回答：詞綴、前綴後綴、階級用 item_mods；使用者貼上物品文字用 read_item；技能和輔助寶石用 gem_info；天賦和昇華用 passive_info；遊戲名詞和機制用 game_term；價格用 search_items 或 unique_prices；角色的裝備和點過的天賦用 get_character。查不到就直接說查不到，自己推論的部分要說是推論。引用遊戲資料時附上 game_version。';
 export const asText = (obj) => ({ content: [{ type: 'text', text: JSON.stringify(obj, null, 2) }] });
 export const parseQuery = (q) => { const o = typeof q === 'string' ? JSON.parse(q) : q; if (!o?.query) throw new Error('query_json 需要有 "query" 欄位'); return o; };
 export const toolFor = (server) => (name, title, description, inputSchema, fn, readOnly = true) => server.registerTool(name, { title, description, inputSchema, annotations: readOnly ? { readOnlyHint: true } : undefined }, async (a) => {
@@ -98,7 +98,7 @@ export function priceTools(tool, { quota = () => {}, budget = localBudget } = {}
 
   tool('game_term', '查遊戲名詞和機制', '查遊戲內建的名詞說明，例如精魂、破甲、能量護盾、點燃。', { term: z.string().min(1).describe('名詞，中英文皆可') }, gameTerm);
 
-  tool('get_character', '讀取角色裝備', '讀取 PoE2 角色目前的裝備：每個欄位的物品名稱、底子、詞綴、珠寶、護符、藥劑、技能寶石與輔助寶石。來源依序：1. poe.ninja 的 Path of Building 匯出（角色要被 poe.ninja 收錄，個人檔案要公開）；2. pathofexile.com 官方角色資料（通常要登入）。每次都向 poe.ninja 重新抓；fetched_at 是抓取時間，不是遊戲內的時間：poe.ninja 自己還沒同步到的新裝備，要先到 profile_url 按更新。有 stale 代表這次沒抓到，是舊資料。account 可寫 "name#1234" 或 poe.ninja 網址裡的 "name-1234"。', {
+  tool('get_character', '讀取角色裝備和天賦', '讀取 PoE2 角色目前的裝備和天賦樹：每個欄位的物品名稱、底子、詞綴、珠寶、護符、藥劑、技能寶石與輔助寶石；passives 是點過的核心天賦、重要天賦、昇華和小天賦，附效果。來源依序：1. poe.ninja 的 Path of Building 匯出（角色要被 poe.ninja 收錄，個人檔案要公開）；2. pathofexile.com 官方角色資料（通常要登入）。每次都向 poe.ninja 重新抓；fetched_at 是抓取時間，不是遊戲內的時間：poe.ninja 自己還沒同步到的新裝備，要先到 profile_url 按更新。有 stale 代表這次沒抓到，是舊資料。account 可寫 "name#1234" 或 poe.ninja 網址裡的 "name-1234"。', {
     account: z.string().describe('帳號，例如 "PlayerName#1234" 或 "PlayerName-1234"'),
     character: z.string().describe('角色名稱'),
     league: z.string().optional().describe('聯盟，例如 "Conquerors of Wraeclast"；省略時用目前的非 HC 挑戰聯盟'),

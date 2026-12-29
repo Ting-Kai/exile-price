@@ -54,6 +54,15 @@ test('遊戲資料：詞綴、物品解析、寶石、天賦、名詞，換版�
   assert.ok(!fs.existsSync(env.MOCK_LOG), '不能花官方額度');
 });
 
+test('讀角色的天賦：分類、自選效果、武器組、找不到的編號', async () => {
+  const { call } = await start(box()), p = (await call('get_character', { account: 'a#1234', character: 'x' })).passives;
+  assert.equal(p.allocated, 9); assert.deepEqual(p.ascendancy.map((x) => x.name), ['誓言 Oath']); assert.deepEqual(p.unknown_nodes, ['99']); assert.equal(p.jewel_sockets, 1);
+  assert.deepEqual([p.attributes['智慧'].count, p.attributes['力量'].count], [2, 1]);
+  assert.deepEqual(p.small.map((x) => [x.name, x.weapon_set]), [['速度 Speed', 2], ['速度 Speed', undefined], ['力量刺青 Strength Tattoo', undefined]]);
+  assert.match((await call('passive_info', { name: '刺青' })).results.map((x) => x.name).join(), /^力量刺青 Strength Tattoo$/);
+  const down = await (await start(box({ MOCK_GAME: 'down' }))).call('get_character', { account: 'a#1234', character: 'x' }); assert.match(down.passives.error, /讀不到/); assert.equal(down.character.level, 88);
+});
+
 test('兩個程式同時查，合計不超過限速', { timeout: 90000 }, async () => {
   const env = box(), a = await start(env), b = await start(env), t0 = Date.now();
   const rs = await Promise.all([a, b].flatMap((s, i) => Array.from({ length: 5 }, (_, k) => s.call('search_items', q(100 * i + k)))));

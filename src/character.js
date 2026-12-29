@@ -3,6 +3,7 @@ import zlib from 'node:zlib';
 import { TRADE } from './core.js';
 import { tradeFetch } from './limiter.js';
 import { cached, defaultLeague } from './data.js';
+import { passiveTree } from './gamedata.js';
 import { ALL_MOD_KEYS, clean, equipStats, modText, num } from './items.js';
 
 const xmlDecode = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&');
@@ -45,6 +46,14 @@ function pobItem(raw, slot) {
     mods,
   };
 }
+function pobTree(spec) { // PoB 的 <Spec>：點了哪些天賦、武器組、自選的效果和能力值
+  const ids = (s) => String(s || '').match(/\d+/g) || [], sets = {}, variants = {}, attrs_ = {};
+  for (const m of spec.matchAll(/<WeaponSet([12]) [^>]*>/g)) sets[m[1]] = ids(attrs(m[0]).nodes);
+  for (const m of spec.matchAll(/<VariantOverride [^>]*>/g)) { const a = attrs(m[0]); variants[a.nodeId] = a.effectId; }
+  for (const m of spec.matchAll(/<AttributeOverride [^>]*>/g)) { const a = attrs(m[0]); for (const [k, v] of [['strNodes', '力量'], ['dexNodes', '敏捷'], ['intNodes', '智慧']]) for (const id of ids(a[k])) attrs_[id] = v; }
+  const nodes = [...new Set([...ids(attrs((spec.match(/<Spec [^>]*>/) || [''])[0]).nodes), ...ids(sets[1]), ...ids(sets[2])])];
+  return { nodes, sets, variants, attrs: attrs_ };
+}
 function parsePob(xml) {
   const b = attrs((xml.match(/<Build [^>]*>/) || [''])[0]);
   const items = {};
@@ -58,7 +67,7 @@ function parsePob(xml) {
     (/^Charm/.test(a.name) ? charms : /^Flask/.test(a.name) ? flasks : equipment).push(it);
   }
   const jewels = [];
-  const spec = (xml.match(/<Spec [\s\S]*?<\/Spec>/) || [''])[0];
+  const specs = xml.match(/<Spec [\s\S]*?<\/Spec>/g) || [], spec = specs[Number(attrs((xml.match(/<Tree [^>]*>/) || [''])[0]).activeSpec) - 1] || specs[0] || '';
   for (const m of spec.matchAll(/<Socket [^>]*\/>/g)) {
     const a = attrs(m[0]);
     if (a.itemId && a.itemId !== '0' && items[a.itemId]) jewels.push(pobItem(items[a.itemId], 'Tree node ' + a.nodeId));
@@ -80,6 +89,7 @@ function parsePob(xml) {
     });
   }
   return {
+    tree: pobTree(spec),
     character: { class: b.className, ascendancy: b.ascendClassName, level: Number(b.level) || undefined },
     equipment, jewels, charms, flasks, gems,
     counts: { equipment: equipment.length, jewels: jewels.length, charms: charms.length, flasks: flasks.length, gems: gems.length },
@@ -93,7 +103,8 @@ async function ninjaCharacter(account, character, league) {
   const code = (await tradeFetch(url + '?v=' + Date.now(), { raw: true })).trim();
   if (!/^[A-Za-z0-9_\-+/=]{100,}$/.test(code)) throw new Error('poe.ninja 沒有這個角色的 PoB 資料（帳號、聯盟或角色名稱可能不對，或角色還沒被 poe.ninja 收錄）');
   const xml = zlib.inflateSync(Buffer.from(code.replace(/-/g, '+').replace(/_/g, '/'), 'base64'), { maxOutputLength: 5000000 }).toString('utf8');
-  const out = parsePob(xml);
+  const { tree, ...out } = parsePob(xml);
+  out.passives = tree.nodes.length ? await passiveTree(tree).catch((e) => ({ error: '天賦這次讀不到：' + e.message })) : { error: '資料裡沒有點過的天賦' };
   out.character = { name: character, account: acc.replace(/-(\d{4})$/, '#$1'), league, ...out.character };
   out.source = 'poe.ninja（Path of Building 匯出）';
   out.profile_url = 'https://poe.ninja/poe2/profile/' + acc + '/' + lg + '/character/' + encodeURIComponent(character);
@@ -156,7 +167,7 @@ async function officialCharacter(acc, character) {
   let jewels = [];
   try { jewels = ((await tradeFetch(TRADE + '/character-window/get-passive-skills?' + q)).items || []).map(slimGear); }
   catch (e) { console.log('讀珠寶失敗：', e.message); }
-  return { ...shapeCharacter(d, jewels), source: 'pathofexile.com 官方角色資料' };
+  return { ...shapeCharacter(d, jewels), passives: { error: '官方來源這裡沒有整理天賦，要 poe.ninja 有這個角色才讀得到' }, source: 'pathofexile.com 官方角色資料' };
 }
 export async function getCharacter(account, character, league) {
   const acc = account.replace(/-(\d{4})$/, '#$1');
