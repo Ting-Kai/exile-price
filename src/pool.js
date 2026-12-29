@@ -99,8 +99,10 @@ export async function runNode({ signal, say = () => {} } = {}) { // 一直跑到
 export function poolTools(tool) {
   const go = (name) => async (args) => { const p = pool(); if (!p) throw new Error('還沒加入 pool'); return (await send(p, { type: 'tool', name, args }, { timeout: 90000 })).result; };
   const one = z.string().min(1).describe('監看名稱或 id');
-  tool('list_watches', '列出我的監看', '列出使用者自己在 pool 上的背景監看、每筆上次結果和最近的通知。回答時價格一律以神聖石為主。', {
+  tool('list_watches', '列出我的監看', '列出使用者自己在 pool 上的背景監看、每筆上次結果和最近的通知。預設不附完整條件和網址，需要時用 detail=true。回答時價格一律以神聖石為主。', {
     recent: z.number().int().min(0).max(20).optional().describe('附上最近幾則通知，預設 5'),
+    detail: z.boolean().optional().describe('true = 附上完整搜尋條件和網址；要看或要改條件時才開，並用 name 指定一筆'),
+    name: z.string().optional().describe('只看這一筆（監看名稱或 id）'),
   }, go('list_watches'));
   tool('set_watch', '新增或修改我的監看', '新增或修改一筆背景監看，出現明顯低於行情的直購物品時，由 pool 的 Discord bot 通知使用者。使用者說「幫我監看」「便宜時通知我」時用。用 name 或 id 判斷，找得到就修改，沒給的欄位維持原樣。條件給 query_json（和 search_items 一樣）或 trade_url，會自動改成只看直購。不用設預算。同一詞綴用 count 群組展開最多 2 組，太多官方會拒絕。', {
     name: z.string().min(1).describe('監看名稱，例如「戒指：生命+抗性」；修改時可以給 id'),

@@ -8,7 +8,7 @@ Claude 會自己選要用哪一個。
 
 | 工具 | 做什麼 | 主要參數 | 花官方查價額度 |
 |---|---|---|---|
-| `search_items` | 查市集上符合條件的物品 | `trade_url` 或 `query_json`，選填 `league`、`limit`（1～20，預設 10）、`offset`、`fresh` | 會：搜尋 1 次＋每 10 件 1 次 |
+| `search_items` | 查市集上符合條件的物品 | `trade_url` 或 `query_json`，選填 `league`、`limit`（1～20，預設 10）、`offset`、`detail`、`fresh` | 會：搜尋 1 次＋每 10 件 1 次 |
 | `unique_prices` | 傳奇裝備行情 | `name`（英文名，可只打一部分） | 不會（poe.ninja） |
 | `currency_rates` | 神聖石、崇高石、混沌石匯率 | 選填 `league` | 不會（poe.ninja） |
 | `get_character` | 角色的裝備、珠寶、寶石和點過的天賦 | `account`、`character`、選填 `league` | 通常不會；poe.ninja 沒有資料時會改問官方 |
@@ -32,7 +32,7 @@ Claude 會自己選要用哪一個。
 | 工具 | 做什麼 | 主要參數 |
 |---|---|---|
 | `set_watch` | 新增或修改監看 | `name`、`trade_url` 或 `query_json`，選填 `where`（`default` 頻道／`dm` 私訊）、`drop_ratio`（預設 0.6 = 比行情便宜 40% 以上才通知）、`rare_total`、`max_price_div`、`enabled` |
-| `list_watches` | 我的監看和最近通知 | 選填 `recent` |
+| `list_watches` | 我的監看和最近通知 | 選填 `recent`、`name`、`detail`（附完整條件和網址） |
 | `run_watch` | 立刻查一次 | `name` |
 | `remove_watch` | 刪除監看 | `name` |
 
@@ -66,10 +66,12 @@ Claude 會自己選要用哪一個。
 | `items[].price` | 賣家的標價，例如 `35 divine` |
 | `items[].price_div`、`price_ex` | 用 poe.ninja 匯率換算成神聖石、崇高石；換算不了是 `null` |
 | `items[].stats`、`totals` | 武器和防具數值；生命、抗性、能量護盾合計 |
-| `items[].exact_filter` | 只搜得到這一件的條件和網址（詞綴、賣家、價格上限；直購物品只看直購） |
+| `items[].exact_filter`、`whisper`、`seller_character` | 只有 `detail: true` 才附。`exact_filter` 是只搜得到這一件的條件和網址（詞綴、賣家、價格上限；直購物品只看直購） |
 | `cached`、`stale` | 用了 5 分鐘內的快取；官方鎖住時改用一小時內的舊結果 |
 | `budget` | 目前用掉的額度，以及下一次查價要等幾秒 |
 | `trade_url` | 在官方市集看同一組結果 |
+
+要買某一件時，用同樣的條件加上 `detail: true`、`limit: 1`、`offset`＝那一件的位置，就能拿到單件連結；5 分鐘內不用重新搜尋。
 
 價格是賣家的**標價**，不是成交價。
 

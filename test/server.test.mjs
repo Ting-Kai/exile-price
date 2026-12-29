@@ -31,6 +31,9 @@ test('工具清單和 manifest 一致，查價換算成神聖石', async () => {
   const r = await call('search_items', q(1));
   assert.equal(r.total, 2); assert.equal(r.items[0].price_div, 0.5); assert.equal(r.league, 'Test League');
   assert.equal((await call('search_items', q(1))).cached, true);
+  assert.ok(!('exact_filter' in r.items[0]) && !('whisper' in r.items[0]) && r.items[0].mods);
+  const d = await call('search_items', { ...q(1), detail: true, limit: 1, offset: 1 });
+  assert.equal(d.cached, true); assert.equal(d.items.length, 1); assert.equal(d.items[0].seller, r.items[1].seller); assert.match(d.items[0].exact_filter.url, /^https:/); assert.ok('whisper' in d.items[0]);
   assert.equal((await call('find_stats', { text: 'maximum life' })).results[0].id, 'explicit.stat_1');
   assert.match((await call('search_items', {})).err, /query_json/);
 });

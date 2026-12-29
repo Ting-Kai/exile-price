@@ -10,7 +10,9 @@ import { priceCheck } from './search.js';
 
 // 給 AI 的總則：先查再答
 export const INSTRUCTIONS = '回答 Path of Exile 2 的問題前，先用這裡的工具查，不要憑記憶回答：詞綴、前綴後綴、階級用 item_mods；使用者貼上物品文字用 read_item；技能和輔助寶石用 gem_info；天賦和昇華用 passive_info；遊戲名詞和機制用 game_term；價格用 search_items 或 unique_prices；角色的裝備和點過的天賦用 get_character。查不到就直接說查不到，自己推論的部分要說是推論。引用遊戲資料時附上 game_version。';
-export const asText = (obj) => ({ content: [{ type: 'text', text: JSON.stringify(obj, null, 2) }] });
+export const asText = (obj) => ({ content: [{ type: 'text', text: JSON.stringify(obj) }] }); // 不縮排，少佔對話空間
+// 查價結果的精簡版：拿掉單件連結、密語和賣家角色。不能直接買的才留賣家是否在線
+export const brief = ({ exact_filter, whisper, seller_character, seller_online, seller_status, ...it }) => it.instant_buyout ? it : { ...it, seller_status };
 export const parseQuery = (q) => { const o = typeof q === 'string' ? JSON.parse(q) : q; if (!o?.query) throw new Error('query_json 需要有 "query" 欄位'); return o; };
 export const toolFor = (server) => (name, title, description, inputSchema, fn, readOnly = true) => server.registerTool(name, { title, description, inputSchema, annotations: readOnly ? { readOnlyHint: true } : undefined }, async (a) => {
   try { return asText(await fn(a)); } catch (e) { return { isError: true, content: [{ type: 'text', text: String(e?.message || e) }] }; }
@@ -35,7 +37,8 @@ export function priceTools(tool, { quota = () => {}, budget = localBudget } = {}
   })));
 
   tool('search_items', '查市集物品價格', [
-    '在 PoE2 官方市集搜尋物品。回答使用者時價格一律以神聖石為主（price_div）。每件回傳：price、price_div（用 poe.ninja 換算成 Divine，抓不到為 null）、price_ex（換算成 Exalted）、instant_buyout、名稱、詞綴、stats（武器 pdps/edps/dps/品質/攻速；防具 armour/evasion/energy_shield）、totals（生命、火冰閃混抗、能量護盾總和）、賣家帳號與 seller_character、whisper、exact_filter（只搜得到這一件的條件和網址）。',
+    '在 PoE2 官方市集搜尋物品。回答使用者時價格一律以神聖石為主（price_div）。每件回傳：price、price_div（用 poe.ninja 換算成 Divine，抓不到為 null）、price_ex（換算成 Exalted）、instant_buyout、名稱、詞綴、stats（武器 pdps/edps/dps/品質/攻速；防具 armour/evasion/energy_shield）、totals（生命、火冰閃混抗、能量護盾總和）、賣家帳號、上架時間。',
+    '【預設是精簡版】不含單件連結。使用者決定要買某一件時，用同樣的條件再呼叫一次，加上 detail=true、limit=1、offset=那一件的位置（這次的 offset + 在 items 裡的第幾個，0 起算），就會多附 exact_filter（只搜得到這一件的條件和網址 url）、whisper（面交密語）和賣家角色；5 分鐘內不用重新搜尋。回來後先核對賣家和價格是同一件。不要一開始就對整頁開 detail。',
     '條件二選一：trade_url（使用者貼的官方市集網址，直接讀出條件）或 query_json（官方 trade2 搜尋格式）。只想知道傳奇的行情請先用 unique_prices，不花額度。',
     'query.status.option：securable = 只看 Instant Buyout（賣家離線也能直接買，建議優先用）；available = Instant Buyout + 線上面交；online = 線上面交；onlineleague = 在本聯盟線上；any = 全部。',
     'query.filters 的群組與鍵（PoE2 沒有 weapon_filters / armour_filters，要用 equipment_filters）：type_filters: category, rarity, ilvl, quality｜equipment_filters: damage, aps, crit, dps, pdps, edps, reload_time, ar, ev, es, ward, block, spirit, rune_sockets, total_augment_sockets｜req_filters: lvl, str, dex, int｜map_filters: map_tier, map_packsize, map_iir, map_bonus…｜misc_filters: gem_level, gem_sockets, area_level, stack_size, identified, corrupted, fractured_item, desecrated, mirrored…｜trade_filters: account, collapse, indexed, sale_type, fee, price。完整鍵名與選項用 list_filters 查。',
@@ -47,8 +50,9 @@ export function priceTools(tool, { quota = () => {}, budget = localBudget } = {}
     trade_url: z.string().optional().describe('官方市集網址（pathofexile.com/trade2/search/poe2/…），會改成只看直購'),
     limit: z.number().int().min(1).max(20).optional().describe('最多回傳幾筆，預設 10，上限 20'),
     offset: z.number().int().min(0).max(99).optional().describe('從第幾筆開始（翻頁用，0 起算）；同條件翻頁不會重新搜尋'),
+    detail: z.boolean().optional().describe('true = 每件多附 exact_filter（單件連結和篩選條件）、whisper、賣家角色；內容約多三倍，要買時才開'),
     fresh: z.boolean().optional().describe('true = 忽略 5 分鐘快取強制重新搜尋（會花搜尋額度）'),
-  }, async ({ league, query_json, trade_url, limit = 10, offset = 0, fresh = false }) => {
+  }, async ({ league, query_json, trade_url, limit = 10, offset = 0, detail = false, fresh = false }) => {
     let body;
     if (trade_url) { const l = parseLink(trade_url); body = direct(l.query); league ||= l.league; }
     else if (query_json) { body = parseQuery(query_json); body.sort ||= { price: 'asc' }; }
@@ -57,7 +61,7 @@ export function priceTools(tool, { quota = () => {}, budget = localBudget } = {}
     quota();
     await refreshRates(league).catch(() => {});
     const r = await priceCheck(league, body, { limit, offset, maxAge: fresh ? 0 : undefined, staleOk: true });
-    return { league, total: r.total, offset, shown: r.items.length, has_more: r.more, cached: r.cached, stale: r.stale, cache_age_s: r.age_s, cost: r.cost, budget: budget(), trade_url: r.url, items: r.items };
+    return { league, total: r.total, offset, shown: r.items.length, has_more: r.more, cached: r.cached, stale: r.stale, cache_age_s: r.age_s, cost: r.cost, budget: budget(), trade_url: r.url, items: detail ? r.items : r.items.map(brief) };
   });
 
   tool('unique_prices', '傳奇裝備行情', '從 poe.ninja 查傳奇裝備的行情（不花官方查價額度）。name 用英文名，可只打一部分。', {
