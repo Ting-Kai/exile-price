@@ -86,9 +86,10 @@ Claude 會自己選要用哪一個。
 
 ## 隱私與安全
 
-- 只會連到 `www.pathofexile.com`、`pathofexile.tw`、`poe.ninja`、`repoe-fork.github.io`；有加入 pool 的話，再加上 pool 主機。沒有遙測。
+- 只會連到 `www.pathofexile.com`、`pathofexile.tw`、`poe.ninja`、`repoe-fork.github.io` 和 `raw.githubusercontent.com`（檢查更新）；有加入 pool 的話，再加上 pool 主機。沒有遙測。
 - 預設不會讓外面連進來。只有自己執行 `--connector` 時才會開一個只有本機連得到的連接埠，加上 `--tunnel` 才會經過 Cloudflare 對外。網址裡有隨機金鑰，不對的一律回 404。
 - 只在家目錄的 `.exile-price` 寫入快取、用量紀錄、連接器金鑰（`connector.json`）和 pool 網址（`pool.json`）。想換位置，設環境變數 `EXILE_PRICE_DATA`。
+- 啟動時會讀 GitHub 上的版本號，同一台電腦一小時最多一次。有新版就在背景自動更新，下次啟動生效；新版啟動不了會退回舊版。只更新用 `git clone` 從本專案裝的資料夾，有自己改過檔案的不會動，那時只提醒。環境變數 `EXILE_PRICE_UPDATE`：`auto` 自動更新（預設）、`notify` 只提醒、`off` 不檢查。
 - 查價工具都是唯讀，監看工具只會改你自己在 pool 上的監看。不會買東西，也不會傳訊息給賣家。
 - **不需要登入。** 只有讀取沒公開的角色時才可能用到 `POESESSID`，可以在 Claude 的 MCP 設定用 `env` 給。它等於你的 PoE 帳號登入，不要貼在對話、截圖或 issue 裡，也不要 commit。程式只會把它送到 `www.pathofexile.com`，不會寫進檔案或 log。
 
@@ -99,6 +100,11 @@ npm test
 ```
 
 測試用假的市集，不會連外網，也不會用到真的額度。
+
+新增工具參數時：
+
+- 一律選填，並且有預設值。更新後還開著的舊對話看不到新參數，沒給也要能用。
+- 用 `toolFor` 註冊，它會讓布林、數字、物件和陣列也接受文字寫法（`"true"`、`"5"`、JSON 字串），對外的 schema 不變。不要用 `z.coerce.boolean()`，它會把 `"false"` 變成 `true`。
 
 | 檔案 | 內容 |
 |---|---|

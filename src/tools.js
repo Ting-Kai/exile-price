@@ -14,8 +14,29 @@ export const asText = (obj) => ({ content: [{ type: 'text', text: JSON.stringify
 // 查價結果的精簡版：拿掉單件連結、密語和賣家角色。不能直接買的才留賣家是否在線
 export const brief = ({ exact_filter, whisper, seller_character, seller_online, seller_status, ...it }) => it.instant_buyout ? it : { ...it, seller_status };
 export const parseQuery = (q) => { const o = typeof q === 'string' ? JSON.parse(q) : q; if (!o?.query) throw new Error('query_json 需要有 "query" 欄位'); return o; };
-export const toolFor = (server) => (name, title, description, inputSchema, fn, readOnly = true) => server.registerTool(name, { title, description, inputSchema, annotations: readOnly ? { readOnlyHint: true } : undefined }, async (a) => {
-  try { return asText(await fn(a)); } catch (e) { return { isError: true, content: [{ type: 'text', text: String(e?.message || e) }] }; }
+// 舊對話手上的工具說明沒有新參數的型別，會把 true、5、{...} 當成文字送來，這裡先轉回來再檢查。對外的 schema 不變
+const fromText = (type) => (v) => {
+  if (typeof v !== 'string') return v;
+  const s = v.trim(), low = s.toLowerCase();
+  if (type.nullable && low === 'null') return null;
+  if (type.is === 'boolean') return low === 'true' ? true : low === 'false' ? false : v;
+  if (type.is === 'number') return s && Number.isFinite(Number(s)) ? Number(s) : v;
+  try { const o = JSON.parse(s); return o && typeof o === 'object' ? o : v; } catch { return v; }
+};
+export function lenient(shape) {
+  return Object.fromEntries(Object.entries(shape).map(([key, field]) => {
+    let core = field, optional = false, nullable = false;
+    for (;;) { const t = core.def.type; if (t === 'optional') optional = true; else if (t === 'nullable') nullable = true; else break; core = core.unwrap(); }
+    const is = { boolean: 'boolean', number: 'number', object: 'json', record: 'json', array: 'json' }[core.def.type];
+    if (!is) return [key, field];
+    let out = z.preprocess(fromText({ is, nullable }), nullable ? core.nullable() : core);
+    if (optional) out = out.optional();
+    return [key, field.description ? out.describe(field.description) : out];
+  }));
+}
+// note：選填，回傳文字就附在結果後面（例如更新提醒）
+export const toolFor = (server, note) => (name, title, description, inputSchema, fn, readOnly = true) => server.registerTool(name, { title, description, inputSchema: lenient(inputSchema), annotations: readOnly ? { readOnlyHint: true } : undefined }, async (a) => {
+  try { const r = asText(await fn(a)), t = note?.(); if (t) r.content.push({ type: 'text', text: t }); return r; } catch (e) { return { isError: true, content: [{ type: 'text', text: String(e?.message || e) }] }; }
 });
 
 // quota：每次查價前呼叫，要擋就丟錯。budget：回報額度，pool 主機會換成整個 pool 的

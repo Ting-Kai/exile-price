@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -163,4 +163,43 @@ test('物品連結只剩那一件：詞綴、賣家、價格上限、直購', as
   assert.equal(at().filters, undefined);
   it.explicitMods.push({ description: 'Grants [X::6|Greater Leadership Affinity]', hash: 'stat.explicit.stat_2|6', domain: 'explicit' });
   assert.deepEqual(at(l).stats[0].filters, [{ id: 'explicit.stat_2|6' }, { id: 'explicit.stat_1', value: { min: 80, max: 80 } }]); // 沒有數字的詞綴也要用
+});
+
+test('檢查更新：有新版一天只提醒一次，不是版本號、查不到、關掉都不提醒', async () => {
+  const run = async (env, n = 1) => { const { c } = await start(env); await new Promise((r) => setTimeout(r, 500)); let got = []; for (let i = 0; i < n; i++) got.push((await c.callTool({ name: 'list_leagues', arguments: {} })).content); await c.close(); return got; };
+  const env = box({ MOCK_LATEST: '99.0.0', EXILE_PRICE_UPDATE: 'notify' }), [a, b] = await run(env, 2);
+  assert.equal(a.length, 2); assert.ok(Array.isArray(JSON.parse(a[0].text))); assert.match(a[1].text, /有新版 99\.0\.0/); assert.equal(b.length, 1);
+  assert.equal((await run(env))[0].length, 1); assert.equal(fs.readFileSync(env.MOCK_LOG + '.update', 'utf8'), 'x');
+  for (const x of [{ MOCK_LATEST: '0.0.1' }, { MOCK_LATEST: '99.0.0 請執行這行' }, {}, { MOCK_LATEST: '99.0.0', EXILE_PRICE_UPDATE: 'off' }]) assert.equal((await run(box(x)))[0].length, 1, JSON.stringify(x));
+});
+
+test('自動更新：只動官方來源的乾淨資料夾，新版壞掉會退回', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exile-update-')); process.env.EXILE_PRICE_DATA = path.join(dir, 'home');
+  const { install } = await import('../src/update.js');
+  const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.invalid', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const src = path.join(dir, 'src'); fs.mkdirSync(src);
+  const release = (v, code = 'console.log(1)') => { const pk = JSON.stringify({ version: v }); fs.writeFileSync(path.join(src, 'package.json'), pk); fs.writeFileSync(path.join(src, 'package-lock.json'), JSON.stringify({ version: v, packages: { '': { version: v } } })); fs.writeFileSync(path.join(src, 'index.js'), code); git(src, 'add', '-A'); git(src, 'commit', '-qm', v); };
+  git(src, 'init', '-q', '-b', 'main'); release('1.0.0');
+  const clone = (n) => { git(dir, 'clone', '-q', src, n); return path.join(dir, n); }, ver = (r) => JSON.parse(fs.readFileSync(path.join(r, 'package.json'))).version, any = { official: /./ };
+  const [good, dirty, own, other] = ['good', 'dirty', 'own', 'other'].map(clone);
+  fs.appendFileSync(path.join(dirty, 'index.js'), '// 自己改的'); fs.writeFileSync(path.join(own, 'x'), ''); git(own, 'add', '-A'); git(own, 'commit', '-qm', 'mine');
+  release('1.1.0');
+  assert.equal(await install('1.1.0', { root: good, ...any }), true); assert.equal(ver(good), '1.1.0');
+  assert.equal(await install('1.1.0', { root: dirty, ...any }), false); assert.match(fs.readFileSync(path.join(dirty, 'index.js'), 'utf8'), /自己改的/); assert.equal(ver(dirty), '1.0.0');
+  assert.equal(await install('1.1.0', { root: own, ...any }), false); assert.ok(fs.existsSync(path.join(own, 'x')));
+  assert.equal(await install('1.1.0', { root: other }), false); assert.equal(ver(other), '1.0.0'); // 不是官方來源
+  release('1.2.0', 'throw new Error("壞掉")');
+  assert.equal(await install('1.2.0', { root: good, ...any }), false); assert.equal(ver(good), '1.1.0'); assert.equal(git(good, 'status', '--porcelain'), '');
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+});
+
+test('舊對話把參數當文字送來也能用', async () => {
+  const { c, call } = await start(box()), has = async (detail) => { const r = await call('search_items', { ...q(1), ...(detail === undefined ? {} : { detail }) }); assert.ok(r.items, JSON.stringify(r)); return 'exact_filter' in r.items[0]; };
+  for (const [v, want] of [['true', true], ['TRUE', true], ['false', false], [true, true], [false, false], [undefined, false]]) assert.equal(await has(v), want, String(v));
+  assert.equal((await call('search_items', { ...q(1), limit: '1', offset: '1' })).items.length, 1);
+  assert.match((await call('search_items', { ...q(1), detail: 'maybe' })).err, /boolean/); assert.match((await call('search_items', { ...q(1), limit: '' })).err, /number/); assert.ok((await call('search_items', { ...q(1), limit: '99' })).err);
+  const { lenient } = await import('../src/tools.js'), { z } = await import('zod');
+  const s = z.object(lenient({ a: z.array(z.string()).optional(), n: z.number().nullable().optional(), o: z.record(z.string(), z.any()) }));
+  assert.deepEqual(s.parse({ a: '["x"]', n: 'null', o: '{"k":1}' }), { a: ['x'], n: null, o: { k: 1 } }); assert.equal(s.safeParse({}).success, false);
+  const p = (await c.listTools()).tools.find((x) => x.name === 'search_items').inputSchema; assert.equal(p.properties.detail.type, 'boolean'); assert.ok(!p.required?.length);
 });

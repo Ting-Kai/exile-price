@@ -90,5 +90,6 @@ claude mcp add --scope user exile-price -- node "<絕對路徑>/index.js"
 
 ## 更新和移除
 
-- 更新：在專案資料夾執行 `git pull` 和 `npm install`，重開 Claude。用 ZIP 裝的就重新下載，蓋掉原本的資料夾，再執行 `npm install`。
+- 自動更新：用 `git clone` 裝的，啟動時會自動更新到新版，下次重開 Claude 生效。不想要就設環境變數 `EXILE_PRICE_UPDATE=notify`（只提醒）或 `off`。
+- 手動更新：在專案資料夾執行 `git pull` 和 `npm install`，重開 Claude。用 ZIP 裝的就重新下載，蓋掉原本的資料夾，再執行 `npm install`。
 - 移除：Claude Code 執行 `claude mcp remove --scope user exile-price`；桌面版刪掉設定檔裡的 `exile-price`。最後刪掉專案資料夾和家目錄的 `.exile-price`。
